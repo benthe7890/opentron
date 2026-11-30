@@ -40,7 +40,6 @@ SOURCES = {  # component: (labware name, well)
 }
 PIPETTES = [  # (instrument, mount, tip rack, tip rack slots)
     ("p300_single_gen2", "left", "opentrons_96_tiprack_300ul", [1]),
-    ("p20_single_gen2", "right", "opentrons_96_tiprack_20ul", [4]),
 ]
 
 # ---- HANDLING
