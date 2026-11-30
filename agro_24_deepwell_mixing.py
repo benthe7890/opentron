@@ -49,13 +49,6 @@ pDC-A2K-0034,      A3
 pDC-A2K-0058,      B3
 pDC-A2K-0059,      C3
 pDC-A2K-0069,      D3
-pDC-A2K-0070,      A4
-pDC-A2K-0065,      B4
-pDC-A2K-0066,      C4
-pDC-A2K-0067,      D4
-pDC-A2K-0068,      A5
-pDC-A2K-0071,      B5
-pDC-A2K-0072,      C5
 """
 
 # Mixes: the destination well, then the strain names, then the SAME NUMBER of
@@ -76,16 +69,10 @@ B2,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.031,
 C2,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.031,  0.030,  0.042,  0.024
 D2,    pDC-A2K-0055_new,  pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.031,  0.032,  0.042,  0.024
 A3,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0069,   pJK-A2K-0050C,  0.031,  0.030,  0.029,  0.024
-B3,    pDC-A2K-0055_new,  pDC-A2K-0058,   pDC-A2K-0070,   pJK-A2K-0050C,  0.031,  0.032,  0.034,  0.024
 C3,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.044,  0.030,  0.032,  0.024
 D3,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.044,  0.030,  0.042,  0.024
 A4,    pDC-A2K-0008,      pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.044,  0.032,  0.042,  0.024
 B4,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0069,   pJK-A2K-0050C,  0.044,  0.030,  0.029,  0.024
-C4,    pDC-A2K-0008,      pDC-A2K-0058,   pDC-A2K-0070,   pJK-A2K-0050C,  0.044,  0.032,  0.034,  0.024
-D4,    pDC-A2K-0055_new,  pDC-A2K-0066,   pDC-A2K-0068,   pJK-A2K-0050C,  0.031,  0.032,  0.029,  0.024
-A5,    pDC-A2K-0055_new,  pDC-A2K-0066,   pDC-A2K-0072,   pJK-A2K-0050C,  0.031,  0.032,  0.029,  0.024
-B5,    pDC-A2K-0055_new,  pDC-A2K-0065,   pDC-A2K-0067,   pJK-A2K-0050C,  0.031,  0.031,  0.036,  0.024
-C5,    pDC-A2K-0055_new,  pDC-A2K-0067,   pDC-A2K-0071,   pJK-A2K-0050C,  0.031,  0.036,  0.029,  0.024
 D5,    pDC-A2K-0055_new,  pDC-A2K-0057,   ,               pJK-A2K-0050C,  0.031,  0.032,  0.000,  0.024
 A6,    pDC-A2K-0055_new,  pDC-A2K-0060,   ,               pJK-A2K-0050C,  0.031,  0.033,  0.000,  0.024
 B6,    pDC-A2K-0055_new,  pDC-A2K-0061,   ,               pJK-A2K-0050C,  0.031,  0.042,  0.000,  0.024
@@ -102,7 +89,7 @@ SOURCE_LABWARE = DEST_LABWARE = "corning_24_wellplate_3.4ml_flat"
 RESERVOIR_LABWARE = "4ti0131_12_reservoir_21000ul"
 TROUGH_DEAD_UL = 2000.0
 TROUGH_USABLE_UL = 21000.0 - TROUGH_DEAD_UL  # total minus what the tip misses
-TROUGHS = ["A1", "A2", "A3", "A4", "A5", "A6"]
+TROUGHS = [f"A{i}" for i in range(1, 13)]  # A1..A12
 
 SLOTS = {"p300_tips": (1, 4), "p20_tips": 5, "dest": 2, "reservoir": 3, "source": 6}
 
