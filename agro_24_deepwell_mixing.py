@@ -18,8 +18,8 @@ pipettes in run():
 
     Left mount   P300 single GEN2, 300 uL tips in slots 1 and 4
     Right mount  P20 single GEN2, 20 uL tips in slot 5
-    Slot 2       destination, Corning 24 well 3.4 mL flat
-    Slot 6       source cultures, Corning 24 well 3.4 mL flat
+    Slot 2       destination, 12-well plate, wells A1-A12 (definition to add)
+    Slot 6       source cultures, 12-well plate, wells A1-A12 (definition to add)
     Slot 3       buffer, 4titude 4ti-0131 12 trough reservoir (21 mL),
                  troughs A1-A12, filled in order as the dry run lists
 
@@ -48,17 +48,17 @@ VOLUME_UNITS = "mL"  # "mL" or "uL"
 SOURCE_CSV = """
 strain,            well
 pDC-A2K-0055_new,  A1
-pDC-A2K-0008,      B1
-pDC-A2K-0057,      C1
-pDC-A2K-0060,      D1
-pJK-A2K-0050C,     A2
-pDC-A2K-0061,      B2
-pDC-A2K-0062,      C2
-pDC-A2K-0033,      D2
-pDC-A2K-0034,      A3
-pDC-A2K-0058,      B3
-pDC-A2K-0059,      C3
-pDC-A2K-0069,      D3
+pDC-A2K-0008,      A2
+pDC-A2K-0057,      A3
+pDC-A2K-0060,      A4
+pJK-A2K-0050C,     A5
+pDC-A2K-0061,      A6
+pDC-A2K-0062,      A7
+pDC-A2K-0033,      A8
+pDC-A2K-0034,      A9
+pDC-A2K-0058,      A10
+pDC-A2K-0059,      A11
+pDC-A2K-0069,      A12
 """
 
 # Mixes: the destination well, then the strain names, then the SAME NUMBER of
@@ -71,30 +71,26 @@ pDC-A2K-0069,      D3
 MIXES_CSV = """
 well,  P1,                P2,             P3,             P4,             V1,     V2,     V3,     V4
 A1,    pDC-A2K-0055_new,  pDC-A2K-0057,   pDC-A2K-0060,   pJK-A2K-0050C,  0.031,  0.032,  0.033,  0.024
-B1,    pDC-A2K-0055_new,  pDC-A2K-0057,   pDC-A2K-0062,   pJK-A2K-0050C,  0.031,  0.032,  0.042,  0.024
-C1,    pDC-A2K-0055_new,  pDC-A2K-0060,   pDC-A2K-0061,   pJK-A2K-0050C,  0.031,  0.033,  0.042,  0.024
-D1,    pDC-A2K-0055_new,  pDC-A2K-0057,   pDC-A2K-0033,   pJK-A2K-0050C,  0.031,  0.032,  0.040,  0.024
-A2,    pDC-A2K-0055_new,  pDC-A2K-0060,   pDC-A2K-0034,   pJK-A2K-0050C,  0.031,  0.033,  0.035,  0.024
-B2,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.031,  0.030,  0.032,  0.024
-C2,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.031,  0.030,  0.042,  0.024
-D2,    pDC-A2K-0055_new,  pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.031,  0.032,  0.042,  0.024
-A3,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0069,   pJK-A2K-0050C,  0.031,  0.030,  0.029,  0.024
-C3,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.044,  0.030,  0.032,  0.024
-D3,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.044,  0.030,  0.042,  0.024
-A4,    pDC-A2K-0008,      pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.044,  0.032,  0.042,  0.024
-B4,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0069,   pJK-A2K-0050C,  0.044,  0.030,  0.029,  0.024
-D5,    pDC-A2K-0055_new,  pDC-A2K-0057,   ,               pJK-A2K-0050C,  0.031,  0.032,  0.000,  0.024
-A6,    pDC-A2K-0055_new,  pDC-A2K-0060,   ,               pJK-A2K-0050C,  0.031,  0.033,  0.000,  0.024
-B6,    pDC-A2K-0055_new,  pDC-A2K-0061,   ,               pJK-A2K-0050C,  0.031,  0.042,  0.000,  0.024
-C6,    pDC-A2K-0055_new,  pDC-A2K-0062,   ,               pJK-A2K-0050C,  0.031,  0.042,  0.000,  0.024
-D6,    pDC-A2K-0055_new,  pDC-A2K-0069,   ,               pJK-A2K-0050C,  0.031,  0.029,  0.000,  0.024
+A2,    pDC-A2K-0055_new,  pDC-A2K-0057,   pDC-A2K-0062,   pJK-A2K-0050C,  0.031,  0.032,  0.042,  0.024
+A3,    pDC-A2K-0055_new,  pDC-A2K-0060,   pDC-A2K-0061,   pJK-A2K-0050C,  0.031,  0.033,  0.042,  0.024
+A4,    pDC-A2K-0055_new,  pDC-A2K-0057,   pDC-A2K-0033,   pJK-A2K-0050C,  0.031,  0.032,  0.040,  0.024
+A5,    pDC-A2K-0055_new,  pDC-A2K-0060,   pDC-A2K-0034,   pJK-A2K-0050C,  0.031,  0.033,  0.035,  0.024
+A6,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.031,  0.030,  0.032,  0.024
+A7,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.031,  0.030,  0.042,  0.024
+A8,    pDC-A2K-0055_new,  pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.031,  0.032,  0.042,  0.024
+A9,    pDC-A2K-0055_new,  pDC-A2K-0059,   pDC-A2K-0069,   pJK-A2K-0050C,  0.031,  0.030,  0.029,  0.024
+A10,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0058,   pJK-A2K-0050C,  0.044,  0.030,  0.032,  0.024
+A11,    pDC-A2K-0008,      pDC-A2K-0059,   pDC-A2K-0061,   pJK-A2K-0050C,  0.044,  0.030,  0.042,  0.024
+A12,    pDC-A2K-0008,      pDC-A2K-0058,   pDC-A2K-0062,   pJK-A2K-0050C,  0.044,  0.032,  0.042,  0.024
 """
 
-WELLS = [f"{r}{c + 1}" for c in range(6) for r in "ABCD"]  # A1,B1,C1,D1,A2,...
+WELLS = [f"A{i}" for i in range(1, 13)]  # the 12-well plate: A1..A12
 
 P20_MIN_UL, P20_MAX_UL, P300_MAX_UL = 1.0, 20.0, 300.0
 SOURCE_DEAD_UL = 300.0
 
+# TODO: swap in the 12-well plate (A1..A12) once its definition is added;
+# the Corning 24-well plate below has no A7..A12, so the run stops there.
 SOURCE_LABWARE = DEST_LABWARE = "corning_24_wellplate_3.4ml_flat"
 RESERVOIR_LABWARE = "4ti0131_12_reservoir_21000ul"
 TROUGH_DEAD_UL = 2000.0
@@ -138,7 +134,7 @@ def read_source():
         if well and well not in WELLS:
             if i == 0:
                 continue  # header row
-            raise ValueError(f"'{well}' ({name}) is not a well on a 24-well plate")
+            raise ValueError(f"'{well}' ({name}) is not a well on the plate (A1-A12)")
         if name in places:
             raise ValueError(f"{name} is listed twice; one source well each")
         if well and well in taken:
