@@ -13,6 +13,16 @@ in ONE source well and is drawn from it as often as needed.
 Paste from Excel: select the columns and paste, tabs and commas both work, a
 header row is skipped, and empty cells are ignored.
 
+Hardware (OT-2). Labware and slots are set in the block after MIXES_CSV,
+pipettes in run():
+
+    Left mount   P300 single GEN2, 300 uL tips in slots 1 and 4
+    Right mount  P20 single GEN2, 20 uL tips in slot 5
+    Slot 2       destination, Corning 24 well 3.4 mL flat
+    Slot 6       source cultures, Corning 24 well 3.4 mL flat
+    Slot 3       buffer, 4titude 4ti-0131 12 trough reservoir (21 mL),
+                 troughs A1-A12, filled in order as the dry run lists
+
 Dry run:  python agro_24_deepwell_mixing.py
 Simulate: opentrons_simulate -L . agro_24_deepwell_mixing.py
 """
