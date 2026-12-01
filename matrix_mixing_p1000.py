@@ -38,14 +38,18 @@ TIPS_1000 = ("opentrons_96_tiprack_1000ul", 4)    # 1000 uL tips, slot 4
 PIPETTE = ("p300_single_gen2", "left")
 PIPETTE_1000 = ("p1000_single_gen2", "right")
 
+DYE_MIX_TIMES = 3  # mix the dye in its source before each load
 MIX_TIMES = 3  # mix each well at the end; 0 to skip
 
 # ===================================================
 
 
-def dispense_batch(pipette, source, batch):
-    # Aspirate once, then dispense each well's volume before blowing out.
-    pipette.aspirate(sum(volume for destination, volume in batch), source)
+def dispense_batch(pipette, source, batch, source_mix_times=0):
+    # Mix in the source first, then aspirate the volume for this batch.
+    load = sum(volume for destination, volume in batch)
+    if source_mix_times:
+        pipette.mix(source_mix_times, load, source)
+    pipette.aspirate(load, source)
     for destination, volume in batch:
         pipette.dispense(volume, destination)
     pipette.blow_out(batch[-1][0])
@@ -76,6 +80,7 @@ def run(protocol):
             continue
         protocol.comment(f"--- {name} from reservoir {source_well} ---")
         pipette = p1000 if name == "buffer" else p300
+        source_mix_times = DYE_MIX_TIMES if name in ("dye1", "dye2") else 0
         source = reservoir[source_well].bottom(1)
         pipette.pick_up_tip()
         doses = []
@@ -85,7 +90,7 @@ def run(protocol):
             # For large doses, leave a remainder within the pipette's range.
             while volume > pipette.max_volume:
                 portion = min(pipette.max_volume, volume - pipette.min_volume)
-                dispense_batch(pipette, source, [(destination, portion)])
+                dispense_batch(pipette, source, [(destination, portion)], source_mix_times)
                 volume -= portion
             if volume > 0:
                 doses.append((destination, volume))
@@ -95,13 +100,13 @@ def run(protocol):
         batch_volume = 0
         for destination, volume in doses:
             if batch_volume + volume > pipette.max_volume:
-                dispense_batch(pipette, source, batch)
+                dispense_batch(pipette, source, batch, source_mix_times)
                 batch = []
                 batch_volume = 0
             batch.append((destination, volume))
             batch_volume += volume
         if batch:
-            dispense_batch(pipette, source, batch)
+            dispense_batch(pipette, source, batch, source_mix_times)
         pipette.drop_tip()
 
     # Mix each well with a fresh tip.
