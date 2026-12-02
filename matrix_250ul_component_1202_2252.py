@@ -1,17 +1,5 @@
-"""Mixing array: a single P300 adds buffer first, then dispenses each dye across the tubes.
-
-Use six empty 1.5 mL tubes. Volumes are in uL. Edit VOLUMES to change the dyes.
-Use one tip per stock. The optional final mix uses a fresh tip per tube.
-Check the dye dispense height with 250 uL of water in the actual sample tube.
-Simulate with the measured Ritter JSON in this directory:
-    opentrons_simulate -L . matrix_250ul_component_first.py
-"""
-
 metadata = {"protocolName": "Mixing array - buffer first, by component"}
 requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
-
-
-# ==================== EDIT HERE ====================
 
 FINAL_VOLUME = 250
 VOLUMES = {
@@ -24,20 +12,20 @@ VOLUMES = {
     "A6": [  80,   20],
 }
 
-# Addition order, source well, starting fill in uL, and display color.
+# Stock, Ritter well, and starting fill (uL).
 COMPONENTS = [
-    ("buffer", "A3", 2500, "#4A90E2"),
-    ("dye1",   "A1", 1200, "#3CB043"),
-    ("dye2",   "A2", 1200, "#C64873"),
+    ("buffer", "A3", 2500),
+    ("dye1", "A1", 1200),
+    ("dye2", "A2", 1200),
 ]
 
-# Deck. Use the tube rack definition that matches the physical tubes and rack.
+# Deck
 TIPS = ("opentrons_96_tiprack_300ul", 1)
 TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 2)
 RESERVOIR = ("ritter_riplate_sw_24_wellplate_10000ul", 3)
 PIPETTE = ("p300_single_gen2", "left")
 
-# Starting settings for the water test. Flow rates are in uL/s, moves in mm/s.
+# Flow rates in uL/s, speeds in mm/s.
 DILUENT_ASPIRATE = 40
 DILUENT_DISPENSE = 30
 DYE_ASPIRATE = 15
@@ -58,8 +46,6 @@ DYE_MIX_TIMES = 3
 DYE_MIX_UL = 100
 MIX_TIMES = 3  # Set to 0 if mixing the capped tubes off the robot.
 MIX_UL = 100
-
-# ===================================================
 
 
 def run(protocol):
@@ -89,7 +75,7 @@ def run(protocol):
     if DYE_MIX_TIMES and not p300.min_volume <= DYE_MIX_UL <= p300.max_volume:
         raise ValueError("Check the dye stock mixing volume.")
 
-    for name, source_well, fill, color in COMPONENTS:
+    for name, source_well, fill in COMPONENTS:
         stock = reservoir[source_well]
         doses = [recipe[name] for recipe in recipes.values() if name in recipe]
         needed = sum(doses)
@@ -97,11 +83,9 @@ def run(protocol):
             needed = max(needed, sum(doses[:-1]) + DYE_MIX_UL)
         if not needed <= fill <= stock.max_volume:
             raise ValueError(f"{source_well}, {name}: check the source fill ({fill} uL).")
-        liquid = protocol.define_liquid(name=name, description=f"Stock in Ritter {source_well}", display_color=color)
-        stock.load_liquid(liquid=liquid, volume=fill)
 
     # One tip per stock. Draw the exact dose for one tube on each visit to the stock.
-    for name, source_well, _, _ in COMPONENTS:
+    for name, source_well, _ in COMPONENTS:
         if not any(name in recipe for recipe in recipes.values()):
             continue
         stock = reservoir[source_well]
@@ -114,7 +98,6 @@ def run(protocol):
                 continue
             volume = recipe[name]
             tube = tubes[tube_name]
-            protocol.comment(f"{tube_name}: {volume} uL {name} from Ritter {source_well}")
 
             # Mix dye in its own well, draw one dose, then withdraw before travelling.
             if is_dye and DYE_MIX_TIMES:
