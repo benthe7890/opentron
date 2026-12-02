@@ -1,0 +1,400 @@
+"""Mixing array: a P300 adds both dyes and a P1000 adds buffer to wells A1-A6.
+
+To change the run, edit the VOLUMES table in the EDIT HERE block. Nothing below
+that block needs changing unless the labware or the pipetting method changes.
+
+Simulate: opentrons_simulate -L labware matrix_mixing_p1000.py
+
+The -L directory must hold the two 4titude JSON definitions. If it does not,
+loading fails and the run stops, which is deliberate: the geometry below is
+specific to these plates and nothing else should be substituted for them.
+Checked against the real definitions: plate wells 36.1 mm deep, u-bottom;
+reservoir channels 39.2 mm deep, v-bottom.
+
+Order of addition is deliberate: dyes first, buffer last, so the buffer washes
+any dye left on the well wall down into the mix.
+
+The simulation checks the API calls, the labware names, that every well and
+channel named here exists, and that no single transfer exceeds a pipette. It
+cannot check whether a channel actually holds liquid, overflow, collisions,
+viscosity, settling, or whether the mixing works. That is what the checks in
+this file and the staged dry run on the bench are for.
+"""
+
+import math
+from collections import namedtuple
+
+metadata = {"protocolName": "Mixing array"}
+requirements = {"robotType": "OT-2", "apiLevel": "2.20"}
+
+
+# ==================== EDIT HERE ====================
+
+# Volumes in uL. One line per destination well.
+VOLUMES = {
+    #      dye1  dye2  buffer
+    "A1": [  30,   70,  1400],
+    "A2": [  40,   60,  1400],
+    "A3": [  50,   50,  1400],
+    "A4": [  60,   40,  1400],
+    "A5": [  70,   30,  1400],
+    "A6": [  80,   20,  1400],
+}
+
+# Where each component sits in the reservoir, in the same order as the table.
+# "large" picks the P1000 instead of the P300; "mix_source" stirs the stock
+# before each load (for dyes that settle).
+# "flow_rate" is uL/s for that component only; leave it out for water-like
+# liquids. Around 50 suits glycerol and other viscous stocks; around 100 suits
+# ethanol, where "mix_source": True also pre-wets the tip and steadies it.
+COMPONENTS = [
+    ("dye1", "A1", {"mix_source": True}),
+    ("dye2", "A2", {"mix_source": True}),
+    ("buffer", "A3", {"large": True}),
+]
+
+# Deck
+PLATE = ("4ti0136_96_wellplate_2200ul", 2)       # destination plate, slot 2
+RESERVOIR = ("4ti0131_12_reservoir_21000ul", 3)  # stocks, slot 3
+TIPS = ("opentrons_96_tiprack_300ul", 1)          # 300 uL tips, slot 1
+TIPS_1000 = ("opentrons_96_tiprack_1000ul", 4)    # 1000 uL tips, slot 4
+PIPETTE = ("p300_single_gen2", "left")
+PIPETTE_1000 = ("p1000_single_gen2", "right")
+
+DYE_MIX_TIMES = 3                # stirs of a stock in its channel before each load
+FINAL_VOLUME_UL = 1500           # what every well must add up to; None allows any total
+FINAL_TOLERANCE_UL = 1           # slack, for rounding in the spreadsheet
+MIX_TIMES = 3                    # strokes per pass when mixing a finished well; 0 skips
+MIX_VOLUME_UL = 800              # per stroke with the P1000, capped further below
+MIX_FLOW_RATE_UL_S = None        # while mixing a well; None keeps the pipette's own rate
+MIX_HEADROOM_UL = 100            # must stay free: the tip displaces liquid when it mixes
+AIR_GAP_UL = 20                  # air held below the liquid while the tip travels
+SOURCE_HEIGHT_MM = 1             # above the bottom of the v-shaped reservoir channel
+SOURCE_DELAY_S = 1               # wait in the source after aspirating, so the tip drains
+RESERVOIR_DEAD_VOLUME_UL = 1000  # unreachable liquid left in each trough channel
+
+# ===================================================
+
+
+# ---- Pipetting geometry: change only with the labware or the method ----
+# These follow from the pipette and the shape of the well, not from the
+# experiment, so they are kept out of the block above.
+
+MIX_STROKE_FRACTION = 0.6      # of a well's contents per stroke: enough to turn the
+                               # column over, little enough not to draw air at the top
+LOW_MIX_HEIGHT_MM = 2.0        # bottom pass, just off the well floor
+MIX_SUBMERSION_MM = 2.0        # how far under the surface the top pass stays
+MIN_MIX_HEIGHT_MM = 3.0        # never mix lower than this, to clear a u-bottom
+DISPENSE_CLEARANCE_MM = 2.0    # below the rim: inside the well, clear of the liquid
+VOLUME_DECIMALS = 1            # the robot resolves 0.1 uL; finer figures are noise
+
+
+# ==================== DEFINITIONS ====================
+# The method itself: the two records first, then the helpers, then the run.
+# Nothing from here down has to change to run a different set of volumes.
+
+# One stock to be delivered, and one portion of it going into one well.
+Stock = namedtuple("Stock", "name pipette source mix_source flow_rate_ul_s")
+Dose = namedtuple("Dose", "well target volume_ul")
+
+
+def tip_capacity_ul(pipette):
+    """How much liquid a tip takes once the travelling air gap has its room."""
+    return pipette.max_volume - AIR_GAP_UL
+
+
+def split_volume_ul(volume_ul, pipette):
+    """Break a volume into equal portions the pipette can actually hold."""
+    capacity_ul = tip_capacity_ul(pipette)
+    portions = max(1, math.ceil(volume_ul / capacity_ul))
+    portion_ul = round(volume_ul / portions, VOLUME_DECIMALS)
+    if portion_ul < pipette.min_volume:
+        raise ValueError(
+            f"{volume_ul} uL cannot be split for the {pipette.name}: "
+            f"{portion_ul} uL per portion is below its {pipette.min_volume} uL minimum."
+        )
+    # The last portion carries the rounding, so the portions still sum to the dose.
+    head_ul = [portion_ul] * (portions - 1)
+    last_ul = round(volume_ul - portion_ul * (portions - 1), VOLUME_DECIMALS)
+    return head_ul + [last_ul]
+
+
+def liquid_height_mm(well, volume_ul):
+    """Height of a volume in a well, assuming straight sides.
+
+    A u-bottom or v-bottom well is narrower than that near the base, so the
+    real surface always sits at or above this figure. Every use here wants a
+    number that cannot overestimate the surface, so the assumption is safe.
+    """
+    return well.depth * min(volume_ul / well.max_volume, 1.0)
+
+
+def mix_heights_mm(well, total_ul, stroke_ul):
+    """Two depths that both stay under the surface for a whole mix stroke.
+
+    The level drops while the stroke is drawn, so the upper pass is set from
+    the level that REMAINS, not from the full one.
+    """
+    lowered_mm = liquid_height_mm(well, max(0.0, total_ul - stroke_ul))
+    high_mm = max(MIN_MIX_HEIGHT_MM, lowered_mm - MIX_SUBMERSION_MM)
+    return (LOW_MIX_HEIGHT_MM, high_mm)
+
+
+def mix_stroke_ul(total_ul, pipette):
+    """Mix stroke: big enough to turn the well over, within the pipette's range."""
+    return round(
+        min(MIX_VOLUME_UL, MIX_STROKE_FRACTION * total_ul, pipette.max_volume),
+        VOLUME_DECIMALS,
+    )
+
+
+def set_flow_rate(pipette, rate_ul_s, defaults):
+    """Use one component's flow rate, or put the pipette's own back."""
+    for action in ("aspirate", "dispense", "blow_out"):
+        rate = defaults[pipette][action] if rate_ul_s is None else rate_ul_s
+        setattr(pipette.flow_rate, action, rate)
+
+
+def trash_target(protocol):
+    """The trash, as either labware or a trash bin, depending on the API level."""
+    trash = protocol.fixed_trash
+    try:
+        return trash["A1"]
+    except TypeError:
+        return trash
+
+
+def batch_doses(doses, capacity_ul):
+    """Group consecutive doses into the fewest tip loads that each still fit."""
+    batches, batch, batch_ul = [], [], 0.0
+    for dose in doses:
+        if batch and batch_ul + dose.volume_ul > capacity_ul:
+            batches.append(batch)
+            batch, batch_ul = [], 0.0
+        batch.append(dose)
+        batch_ul += dose.volume_ul
+    if batch:
+        batches.append(batch)
+    return batches
+
+
+def dispense_batch(protocol, stock, batch):
+    """One aspirate from the stock, then a dispense into each destination."""
+    pipette = stock.pipette
+    load_ul = sum(dose.volume_ul for dose in batch)
+    if stock.mix_source and DYE_MIX_TIMES:
+        # Stir the stock itself: dyes settle, and so will a culture over 2-3 hours.
+        pipette.mix(DYE_MIX_TIMES, min(load_ul, tip_capacity_ul(pipette)), stock.source)
+    pipette.aspirate(load_ul, stock.source)
+    if SOURCE_DELAY_S:
+        protocol.delay(seconds=SOURCE_DELAY_S)  # let the tip drain before it travels
+    pipette.air_gap(AIR_GAP_UL)
+    for dose in batch:
+        # The air gap sits below the liquid, so it leaves the tip first. The run
+        # log therefore shows volume + air gap; this line states the liquid alone.
+        protocol.comment(f"    -> {dose.well}: {dose.volume_ul} uL of {stock.name}")
+        pipette.dispense(dose.volume_ul + AIR_GAP_UL, dose.target)
+        if pipette.current_volume > 0:
+            pipette.air_gap(AIR_GAP_UL)  # protect the move to the next well
+    # Residual liquid and the last air gap go to the trash, never into a well.
+    pipette.blow_out(trash_target(protocol))
+
+
+def run(protocol):
+    # No fallback labware: a missing 4titude definition must stop the run.
+    plate = protocol.load_labware(*PLATE)
+    reservoir = protocol.load_labware(*RESERVOIR)
+    tips = protocol.load_labware(*TIPS)
+    tips_1000 = protocol.load_labware(*TIPS_1000)
+    p300 = protocol.load_instrument(*PIPETTE, tip_racks=[tips])
+    p1000 = protocol.load_instrument(*PIPETTE_1000, tip_racks=[tips_1000])
+
+    # The API cannot read a flow rate back once it has been overwritten, so each
+    # pipette's own rates are captured here, at load time, and restored by name.
+    default_rates = {
+        p: {a: getattr(p.flow_rate, a) for a in ("aspirate", "dispense", "blow_out")}
+        for p in (p300, p1000)
+    }
+
+    def pipette_for(options):
+        return p1000 if options.get("large") else p300
+
+    # --- Checks before any tip is picked up -------------------------------
+    # Identities first. Two stocks sharing one channel pass every volume check,
+    # because the volumes stay right while the liquids do not.
+    named = set()
+    stock_in_channel = {}
+    for name, channel, _ in COMPONENTS:
+        if name in named:
+            raise ValueError(f"{name} is listed twice in COMPONENTS.")
+        if channel in stock_in_channel:
+            raise ValueError(
+                f"{name} and {stock_in_channel[channel]} are both assigned to "
+                f"reservoir {channel}. Give every stock its own channel."
+            )
+        if channel not in reservoir.wells_by_name():
+            raise ValueError(
+                f"{name}: {channel} is not a channel on {reservoir.load_name}."
+            )
+        named.add(name)
+        stock_in_channel[channel] = name
+
+    # Then the numbers, every row of the table, before the first physical move.
+    for well, volumes_ul in VOLUMES.items():
+        if len(volumes_ul) != len(COMPONENTS):
+            raise ValueError(f"{well}: expected one volume per component.")
+        if well not in plate.wells_by_name():
+            raise ValueError(f"{well}: not a well on {plate.load_name}.")
+        for (name, _, options), volume_ul in zip(COMPONENTS, volumes_ul):
+            pipette = pipette_for(options)
+            if volume_ul < 0:
+                raise ValueError(f"{well}, {name}: negative volume ({volume_ul} uL).")
+            if volume_ul != 0 and volume_ul < pipette.min_volume:
+                raise ValueError(
+                    f"{well}, {name}: {volume_ul} uL is below the "
+                    f"{pipette.name} minimum of {pipette.min_volume} uL."
+                )
+            if volume_ul != 0:
+                split_volume_ul(volume_ul, pipette)  # raises if it cannot be split
+        total_ul = sum(volumes_ul)
+        if FINAL_VOLUME_UL is not None and abs(total_ul - FINAL_VOLUME_UL) > FINAL_TOLERANCE_UL:
+            raise ValueError(
+                f"{well}: the volumes add up to {total_ul} uL, not the "
+                f"{FINAL_VOLUME_UL} uL final volume ({total_ul - FINAL_VOLUME_UL:+} uL out). "
+                "Correct the row, or set FINAL_VOLUME_UL = None to allow any total."
+            )
+        if total_ul > plate[well].max_volume:
+            raise ValueError(
+                f"{well}: total {total_ul} uL exceeds the well's "
+                f"{plate[well].max_volume} uL."
+            )
+        if MIX_TIMES:
+            if total_ul + MIX_HEADROOM_UL > plate[well].max_volume:
+                raise ValueError(
+                    f"{well}: {total_ul} uL leaves less than {MIX_HEADROOM_UL} uL free "
+                    f"in a {plate[well].max_volume} uL well, so the mixing tip would "
+                    "overflow it. Use a larger vessel or set MIX_TIMES = 0."
+                )
+            stroke_ul = mix_stroke_ul(total_ul, p1000)
+            if stroke_ul < p1000.min_volume:
+                raise ValueError(
+                    f"{well}: total {total_ul} uL is too small to mix with the "
+                    f"{p1000.name}; lower MIX_VOLUME_UL or set MIX_TIMES = 0."
+                )
+            if max(mix_heights_mm(plate[well], total_ul, stroke_ul)) >= plate[well].depth:
+                raise ValueError(
+                    f"{well}: a mixing pass would sit at or above the rim of a "
+                    f"{plate[well].depth} mm well. These heights suit a deep well; "
+                    "with shallower labware, set MIX_TIMES = 0."
+                )
+
+    # Print the plan so the operator can check what goes where before the run.
+    # Getting the combination right matters more than a percent of volume.
+    protocol.comment(
+        "=== plan: volume in uL per destination well"
+        + (f", final volume {FINAL_VOLUME_UL} uL ===" if FINAL_VOLUME_UL else " ===")
+    )
+    protocol.comment(
+        "well   " + "".join(f"{name:>10}" for name, _, _ in COMPONENTS) + f"{'total':>10}"
+    )
+    for well, volumes_ul in VOLUMES.items():
+        protocol.comment(
+            f"{well:<7}" + "".join(f"{volume_ul:>10}" for volume_ul in volumes_ul)
+            + f"{sum(volumes_ul):>10}"
+        )
+
+    # The parameters the plan was built with, so the printout stands on its own.
+    protocol.comment(
+        f"transfer: air gap {AIR_GAP_UL} uL, source height {SOURCE_HEIGHT_MM} mm, "
+        f"drain delay {SOURCE_DELAY_S} s, {DYE_MIX_TIMES} stirs of a settling stock"
+    )
+    protocol.comment(
+        f"well mixing: {MIX_TIMES} strokes of up to {MIX_VOLUME_UL} uL at each of two "
+        f"depths, with the {p1000.name}" if MIX_TIMES else
+        "well mixing: skipped (MIX_TIMES = 0)"
+    )
+    for name, _, options in COMPONENTS:
+        if options.get("flow_rate"):
+            protocol.comment(
+                f"{name}: flow rate set to {options['flow_rate']} uL/s for this stock"
+            )
+
+    # Exclusions, so a zero in the table shows up in the log instead of passing
+    # silently as a typo would.
+    for i, (name, _, _) in enumerate(COMPONENTS):
+        omitted = [well for well, volumes_ul in VOLUMES.items() if volumes_ul[i] <= 0]
+        if omitted:
+            protocol.comment(f"excluded: no {name} in {', '.join(omitted)}")
+
+    # Total each component, so an underfilled trough is caught before the run.
+    for i, (name, channel, _) in enumerate(COMPONENTS):
+        needed_ul = sum(volumes_ul[i] for volumes_ul in VOLUMES.values())
+        if needed_ul == 0:
+            continue
+        required_ul = needed_ul + RESERVOIR_DEAD_VOLUME_UL
+        capacity_ul = reservoir[channel].max_volume
+        protocol.comment(
+            f"{name}: fill reservoir {channel} with at least {required_ul} uL "
+            f"({needed_ul} uL used + {RESERVOIR_DEAD_VOLUME_UL} uL dead volume)."
+        )
+        if required_ul > capacity_ul:
+            raise ValueError(
+                f"{name}: needs {required_ul} uL but reservoir {channel} "
+                f"holds only {capacity_ul} uL."
+            )
+        liquid = protocol.define_liquid(name, f"{name} stock", None)
+        reservoir[channel].load_liquid(liquid, required_ul)
+
+    # --- Each component: one tip, into every well -------------------------
+    for i, (name, channel, options) in enumerate(COMPONENTS):
+        # Collect every dose in well order first, splitting oversized ones, so
+        # the run log reads A1, A2, A3... with nothing interleaved.
+        doses = []
+        for well, volumes_ul in VOLUMES.items():
+            if volumes_ul[i] <= 0:
+                continue
+            # Dispense just inside the rim: one tip serves every well, so it must
+            # never touch what is already in them.
+            target = plate[well].top(-DISPENSE_CLEARANCE_MM)
+            for portion_ul in split_volume_ul(volumes_ul[i], pipette_for(options)):
+                doses.append(Dose(well, target, portion_ul))
+        if not doses:
+            continue
+
+        stock = Stock(
+            name=name,
+            pipette=pipette_for(options),
+            source=reservoir[channel].bottom(SOURCE_HEIGHT_MM),
+            mix_source=options.get("mix_source", False),
+            flow_rate_ul_s=options.get("flow_rate"),
+        )
+        protocol.comment(f"--- {stock.name} from reservoir {channel} ---")
+        set_flow_rate(stock.pipette, stock.flow_rate_ul_s, default_rates)
+        stock.pipette.pick_up_tip()
+        for batch in batch_doses(doses, tip_capacity_ul(stock.pipette)):
+            dispense_batch(protocol, stock, batch)
+        stock.pipette.drop_tip()
+        set_flow_rate(stock.pipette, None, default_rates)
+
+    # --- Mix each finished well with the P1000 ----------------------------
+    if MIX_TIMES:
+        set_flow_rate(p1000, MIX_FLOW_RATE_UL_S, default_rates)
+        for well, volumes_ul in VOLUMES.items():
+            total_ul = sum(volumes_ul)
+            stroke_ul = mix_stroke_ul(total_ul, p1000)
+            surface_mm = liquid_height_mm(plate[well], total_ul)
+            heights_mm = mix_heights_mm(plate[well], total_ul, stroke_ul)
+            protocol.comment(
+                f"--- mixing {well}: {total_ul} uL, liquid about {surface_mm:.1f} mm "
+                f"deep, strokes at {heights_mm[0]:.1f} and {heights_mm[1]:.1f} mm ---"
+            )
+            p1000.pick_up_tip()
+            # The low pass moves the dense bottom layer, the high pass turns the
+            # column over. Both stay submerged even at the end of a stroke.
+            for height_mm in heights_mm:
+                p1000.mix(MIX_TIMES, stroke_ul, plate[well].bottom(height_mm))
+            p1000.blow_out(plate[well].top(-DISPENSE_CLEARANCE_MM))
+            # Only on the plate: the reservoir definition sets touchTipDisabled.
+            p1000.touch_tip(plate[well])
+            p1000.drop_tip()
+        set_flow_rate(p1000, None, default_rates)
