@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light }
+  body { margin: 0; font: 14px system-ui, sans-serif }
+  img { max-width: 100% }
+  [hidden] { display: none !important }
+</style>
+<title>Mixing Array Dry Run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: instrument panel. Deck map and read-outs above, run log and source below. */
+  :root {
+    --bg: #f4f5f8;
+    --surface: #ffffff;
+    --surface-2: #eceef3;
+    --line: #d6d9e2;
+    --fg: #191c24;
+    --fg-dim: #5c6273;
+    --accent: #4b53c8;
+    --accent-soft: #e5e7fb;
+    --dye1: #d62d6b;
+    --dye2: #0e95a8;
+    --buffer: #9aa3b8;
+    --warn: #b8730e;
+    --deck: #e3e6ed;
+    --deck-line: #c3c8d4;
+    --font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12141a;
+      --surface: #1b1e26;
+      --surface-2: #23262f;
+      --line: #32363f;
+      --fg: #eceef3;
+      --fg-dim: #9aa1b2;
+      --accent: #929aff;
+      --accent-soft: #272b48;
+      --dye1: #ff6f9c;
+      --dye2: #3fc3d4;
+      --buffer: #78819a;
+      --warn: #e0a444;
+      --deck: #23262f;
+      --deck-line: #3b404b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12141a;
+    --surface: #1b1e26;
+    --surface-2: #23262f;
+    --line: #32363f;
+    --fg: #eceef3;
+    --fg-dim: #9aa1b2;
+    --accent: #929aff;
+    --accent-soft: #272b48;
+    --dye1: #ff6f9c;
+    --dye2: #3fc3d4;
+    --buffer: #78819a;
+    --warn: #e0a444;
+    --deck: #23262f;
+    --deck-line: #3b404b;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 56px;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 4vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+    text-wrap: balance;
+  }
+  .lede { color: var(--fg-dim); max-width: 62ch; margin: 0 0 4px; }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
+  }
+  .chip {
+    font-family: var(--font-mono); font-size: 11.5px;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 9px; color: var(--fg-dim); background: var(--surface);
+  }
+  .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+
+  .grid {
+    display: grid; gap: 16px; margin-top: 22px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; min-width: 0;
+  }
+  .panel h2 {
+    font-family: var(--font-display); font-size: 0.78rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--fg-dim); margin: 0 0 10px;
+  }
+  svg.deck { width: 100%; height: auto; display: block; }
+  .deck-slot { fill: var(--deck); stroke: var(--deck-line); stroke-width: 1; }
+  .deck-slot.empty { fill: none; stroke-dasharray: 3 3; }
+  .slot-num { font-family: var(--font-mono); font-size: 7px; fill: var(--fg-dim); }
+  .lw-label { font-family: var(--font-body); font-size: 6.2px; fill: var(--fg-dim); }
+  .well-bg { fill: var(--surface-2); stroke: var(--deck-line); stroke-width: 0.4; }
+  .well-bg.idle { opacity: 0.45; }
+  .tip { fill: none; stroke: var(--deck-line); stroke-width: 0.7; }
+  .tip.loaded { fill: var(--surface-2); }
+  .tip.used { opacity: 0.25; }
+  .active-ring {
+    fill: none; stroke: var(--accent); stroke-width: 1.2;
+    transition: transform 0.3s ease, opacity 0.2s;
+  }
+  .head { transition: transform 0.34s cubic-bezier(.4,.1,.3,1); }
+  .head-body { fill: var(--surface); stroke: var(--fg-dim); stroke-width: 0.8; }
+  .head-tip { fill: var(--surface-2); stroke: var(--fg-dim); stroke-width: 0.6; }
+  .head-label { font-family: var(--font-mono); font-size: 5.6px; fill: var(--fg); }
+  @media (prefers-reduced-motion: reduce) {
+    .head, .active-ring { transition: none; }
+  }
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+  }
+  button {
+    font-family: var(--font-body); font-size: 13px; font-weight: 500;
+    color: var(--fg); background: var(--surface-2);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 11px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  select {
+    font-family: var(--font-body); font-size: 13px; color: var(--fg);
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px;
+  }
+  input[type="range"] { flex: 1 1 160px; min-width: 120px; accent-color: var(--accent); }
+  .counter {
+    font-family: var(--font-mono); font-size: 12.5px; color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .jumps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .jumps button { font-family: var(--font-mono); font-size: 11.5px; padding: 4px 9px; }
+
+  .now {
+    background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+  }
+  .now .kind {
+    font-family: var(--font-display); font-size: 0.95rem; font-weight: 600;
+  }
+  .now .detail { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-dim); word-break: break-word; }
+
+  .pips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pip { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .pip .name { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-dim); }
+  .pip .val { font-family: var(--font-display); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pip .sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--fg-dim); }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td {
+    text-align: right; padding: 5px 4px; font-size: 12.5px;
+    border-bottom: 1px solid var(--line); font-family: var(--font-mono);
+  }
+  th { color: var(--fg-dim); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  th:first-child, td:first-child { text-align: left; }
+  td.swatch-cell { width: 20px; }
+  .swatch {
+    display: inline-block; width: 13px; height: 13px; border-radius: 3px;
+    border: 1px solid var(--line); vertical-align: -2px;
+  }
+  tr.lit td { background: var(--accent-soft); }
+
+  .bars { display: grid; gap: 7px; }
+  .bar-row { display: grid; grid-template-columns: 54px 1fr 86px; gap: 8px; align-items: center; }
+  .bar-row .nm { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-dim); }
+  .bar { height: 9px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+  .bar-row .amt { font-family: var(--font-mono); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .panes { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .scroller { position: relative; height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+  .logline, .codeline {
+    display: block; font-family: var(--font-mono); font-size: 11.5px;
+    padding: 2px 10px; white-space: pre; color: var(--fg-dim);
+  }
+  .logline { white-space: normal; cursor: pointer; border: 0; background: none; width: 100%; text-align: left; border-radius: 0; }
+  .logline:hover { background: var(--accent-soft); }
+  .logline .n { color: color-mix(in srgb, var(--fg-dim) 60%, transparent); margin-right: 8px; }
+  .logline.section { color: var(--fg); font-weight: 500; background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .logline.lit, .codeline.lit {
+    background: var(--accent-soft); color: var(--fg);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .codeline .n { color: color-mix(in srgb, var(--fg-dim) 55%, transparent); }
+  .code-scroll { overflow-x: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--fg-dim); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  footer.note { margin-top: 22px; color: var(--fg-dim); font-size: 13px; max-width: 72ch; }
+  @media (max-width: 860px) {
+    .grid, .panes { grid-template-columns: minmax(0, 1fr); }
+    .scroller { height: 260px; }
+  }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <h1>Mixing Array Dry Run</h1>
+  <p class="lede">Every move the OT-2 makes in the corrected <span style="font-family:var(--font-mono);font-size:0.9em">matrix_mixing_p1000.py</span>, replayed from the <span style="font-family:var(--font-mono);font-size:0.9em">opentrons_simulate</span> log. Nothing here is invented: each frame is one line of that log, matched to the line of code that produced it. The deck is drawn from the lab's own 4titude definitions.</p>
+  <div class="meta">
+    <span class="chip">apiLevel 2.20</span>
+    <span class="chip">opentrons 8.8.2</span>
+    <span class="chip" id="chip-steps">132 actions</span>
+    <span class="chip">9 tips</span>
+    <span class="chip">4ti0136 plate, u-bottom, 36.1 mm</span>
+    <span class="chip">4ti0131 trough, v-bottom, 39.2 mm</span>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Deck, slot by slot</h2>
+      <svg class="deck" id="deck" viewBox="-6 -6 408 374" role="img" aria-label="OT-2 deck map showing the current pipette position"></svg>
+      <div class="controls">
+        <button id="back" aria-label="Previous action">&#9664;&#9664;</button>
+        <button id="play" class="primary" aria-label="Play or pause">Play</button>
+        <button id="fwd" aria-label="Next action">&#9654;&#9654;</button>
+        <input type="range" id="scrub" min="0" max="131" value="0" aria-label="Scrub through the run">
+        <span class="counter" id="counter">1 / 132</span>
+        <select id="speed" aria-label="Playback speed">
+          <option value="1200">0.5&times;</option>
+          <option value="600" selected>1&times;</option>
+          <option value="300">2&times;</option>
+          <option value="120">5&times;</option>
+        </select>
+      </div>
+      <div class="jumps" id="jumps"></div>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--dye1)"></i> dye1</span>
+        <span><i class="swatch" style="background:var(--dye2)"></i> dye2</span>
+        <span><i class="swatch" style="background:var(--buffer)"></i> buffer</span>
+        <span>Well colour is the dye ratio; height is how full the well is.</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Read-out</h2>
+      <div class="now">
+        <div class="kind" id="now-kind">Ready</div>
+        <div class="detail" id="now-detail">Press Play to run the protocol.</div>
+      </div>
+      <div class="pips">
+        <div class="pip">
+          <div class="name">tip</div>
+          <div class="val" id="pip-tip">none</div>
+          <div class="sub" id="pip-tip-sub">no tip attached</div>
+        </div>
+        <div class="pip">
+          <div class="name">in the tip</div>
+          <div class="val" id="pip-vol">0 &micro;L</div>
+          <div class="sub" id="pip-vol-sub">liquid + air gap</div>
+        </div>
+      </div>
+      <h2 style="margin-top:14px">Plate, slot 2</h2>
+      <table>
+        <thead><tr><th></th><th></th><th>dye1</th><th>dye2</th><th>buffer</th><th>total</th></tr></thead>
+        <tbody id="plate-rows"></tbody>
+      </table>
+      <h2 style="margin-top:14px">Reservoir left, slot 3</h2>
+      <div class="bars" id="res-bars"></div>
+    </section>
+  </div>
+
+  <div class="panes">
+    <section class="panel">
+      <h2>Simulator log</h2>
+      <div class="scroller" id="log"></div>
+    </section>
+    <section class="panel">
+      <h2>Protocol source</h2>
+      <div class="scroller code-scroll" id="code"></div>
+    </section>
+  </div>
+
+  <footer class="note">
+    The air gap is why each dispense in the log reads 20&nbsp;&micro;L more than the volume being delivered: the air leaves the tip first, and the comment line above each dispense states the liquid alone. Tip residual and the last air gap are blown into the trash in slot 12, never into a well, which is what keeps the final well of each batch honest. In the real plate a full well stands 24.6&nbsp;mm deep, so both mixing strokes sit at 2&nbsp;mm and 9.5&nbsp;mm: low enough to stay under the surface even while 800&nbsp;&micro;L is drawn out of the well.
+  </footer>
+</div>
+
+<script type="application/json" id="steps-data">[{"kind": "section", "text": "dye1: load from reservoir", "line": null, "phase": "load", "component": "dye1"}, {"kind": "pick_up_tip", "well": "A1", "slot": 1, "text": "Picking up tip from A1 of Opentrons OT-2 96 Tip Rack 300 µL on slot 1", "line": 286, "phase": "load", "component": "dye1"}, {"kind": "mix", "slot": 3, "times": 3, "volume": 250.0, "text": "Mixing 3 times with a volume of 250.0 ul", "line": 126, "phase": "load", "component": "dye1"}, {"kind": "aspirate", "volume": 250.0, "well": "A1", "slot": 3, "text": "Aspirating 250.0 uL from A1 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 92.86 uL/sec", "line": 127, "phase": "load", "component": "dye1"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 50.0, "liquid": 30.0, "well": "A1", "slot": 2, "text": "Dispensing 50.0 uL into A1 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 60.0, "liquid": 40.0, "well": "A2", "slot": 2, "text": "Dispensing 60.0 uL into A2 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 70.0, "liquid": 50.0, "well": "A3", "slot": 2, "text": "Dispensing 70.0 uL into A3 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 80.0, "liquid": 60.0, "well": "A4", "slot": 2, "text": "Dispensing 80.0 uL into A4 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 90.0, "liquid": 70.0, "well": "A5", "slot": 2, "text": "Dispensing 90.0 uL into A5 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "dye1"}, {"kind": "mix", "slot": 3, "times": 3, "volume": 80.0, "text": "Mixing 3 times with a volume of 80.0 ul", "line": 126, "phase": "load", "component": "dye1"}, {"kind": "aspirate", "volume": 80.0, "well": "A1", "slot": 3, "text": "Aspirating 80.0 uL from A1 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 92.86 uL/sec", "line": 127, "phase": "load", "component": "dye1"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "dye1"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "dye1"}, {"kind": "dispense", "volume": 100.0, "liquid": 80.0, "well": "A6", "slot": 2, "text": "Dispensing 100.0 uL into A6 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye1"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "dye1"}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 292, "phase": "load", "component": "dye1"}, {"kind": "section", "text": "dye2: load from reservoir", "line": null, "phase": "load", "component": "dye2"}, {"kind": "pick_up_tip", "well": "B1", "slot": 1, "text": "Picking up tip from B1 of Opentrons OT-2 96 Tip Rack 300 µL on slot 1", "line": 286, "phase": "load", "component": "dye2"}, {"kind": "mix", "slot": 3, "times": 3, "volume": 270.0, "text": "Mixing 3 times with a volume of 270.0 ul", "line": 126, "phase": "load", "component": "dye2"}, {"kind": "aspirate", "volume": 270.0, "well": "A2", "slot": 3, "text": "Aspirating 270.0 uL from A2 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 92.86 uL/sec", "line": 127, "phase": "load", "component": "dye2"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 90.0, "liquid": 70.0, "well": "A1", "slot": 2, "text": "Dispensing 90.0 uL into A1 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 80.0, "liquid": 60.0, "well": "A2", "slot": 2, "text": "Dispensing 80.0 uL into A2 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 70.0, "liquid": 50.0, "well": "A3", "slot": 2, "text": "Dispensing 70.0 uL into A3 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 60.0, "liquid": 40.0, "well": "A4", "slot": 2, "text": "Dispensing 60.0 uL into A4 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 50.0, "liquid": 30.0, "well": "A5", "slot": 2, "text": "Dispensing 50.0 uL into A5 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 137, "phase": "load", "component": "dye2"}, {"kind": "dispense", "volume": 40.0, "liquid": 20.0, "well": "A6", "slot": 2, "text": "Dispensing 40.0 uL into A6 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 92.86 uL/sec", "line": 135, "phase": "load", "component": "dye2"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "dye2"}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 292, "phase": "load", "component": "dye2"}, {"kind": "section", "text": "buffer: load from reservoir", "line": null, "phase": "load", "component": "buffer"}, {"kind": "pick_up_tip", "well": "A1", "slot": 4, "text": "Picking up tip from A1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 286, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A1", "slot": 2, "text": "Dispensing 720.0 uL into A1 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A1", "slot": 2, "text": "Dispensing 720.0 uL into A1 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A2", "slot": 2, "text": "Dispensing 720.0 uL into A2 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A2", "slot": 2, "text": "Dispensing 720.0 uL into A2 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A3", "slot": 2, "text": "Dispensing 720.0 uL into A3 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A3", "slot": 2, "text": "Dispensing 720.0 uL into A3 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A4", "slot": 2, "text": "Dispensing 720.0 uL into A4 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A4", "slot": 2, "text": "Dispensing 720.0 uL into A4 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A5", "slot": 2, "text": "Dispensing 720.0 uL into A5 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A5", "slot": 2, "text": "Dispensing 720.0 uL into A5 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A6", "slot": 2, "text": "Dispensing 720.0 uL into A6 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "aspirate", "volume": 700.0, "well": "A3", "slot": 3, "text": "Aspirating 700.0 uL from A3 of 4-Ti-0131 12 Reservoir 21000 µL on slot 3 at 274.7 uL/sec", "line": 127, "phase": "load", "component": "buffer"}, {"kind": "delay", "text": "Delaying for 0 minutes and 1.0 seconds (let the tip drain in the source)", "line": 129, "phase": "load", "component": "buffer"}, {"kind": "air_gap", "volume": 20.0, "text": "Air gap of 20 uL", "line": 130, "phase": "load", "component": "buffer"}, {"kind": "dispense", "volume": 720.0, "liquid": 700.0, "well": "A6", "slot": 2, "text": "Dispensing 720.0 uL into A6 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2 at 274.7 uL/sec", "line": 135, "phase": "load", "component": "buffer"}, {"kind": "blow_out", "slot": 12, "text": "Blowing out into Trash Bin on slot 12", "line": 139, "phase": "load", "component": "buffer"}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 292, "phase": "load", "component": "buffer"}, {"kind": "section", "line": null, "text": "mix A1 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "B1", "slot": 4, "text": "Picking up tip from B1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A1", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A1", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A1", "slot": 2, "text": "Blowing out at A1 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A1", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}, {"kind": "section", "line": null, "text": "mix A2 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "C1", "slot": 4, "text": "Picking up tip from C1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A2", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A2", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A2", "slot": 2, "text": "Blowing out at A2 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A2", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}, {"kind": "section", "line": null, "text": "mix A3 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "D1", "slot": 4, "text": "Picking up tip from D1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A3", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A3", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A3", "slot": 2, "text": "Blowing out at A3 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A3", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}, {"kind": "section", "line": null, "text": "mix A4 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "E1", "slot": 4, "text": "Picking up tip from E1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A4", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A4", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A4", "slot": 2, "text": "Blowing out at A4 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A4", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}, {"kind": "section", "line": null, "text": "mix A5 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "F1", "slot": 4, "text": "Picking up tip from F1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A5", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A5", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A5", "slot": 2, "text": "Blowing out at A5 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A5", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}, {"kind": "section", "line": null, "text": "mix A6 (1500 uL, 24.6 mm deep, strokes at 2.0 and 9.5 mm)", "phase": "mix", "component": null}, {"kind": "pick_up_tip", "well": "G1", "slot": 4, "text": "Picking up tip from G1 of Opentrons OT-2 96 Tip Rack 1000 µL on slot 4", "line": 308, "phase": "mix", "component": null}, {"kind": "mix", "well": "A6", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "mix", "well": "A6", "slot": 2, "times": 3, "volume": 800.0, "text": "Mixing 3 times with a volume of 800.0 ul", "line": 312, "phase": "mix", "component": null}, {"kind": "blow_out", "well": "A6", "slot": 2, "text": "Blowing out at A6 of 4-Ti-0136 96 Well Plate 2200 µL on slot 2", "line": 313, "phase": "mix", "component": null}, {"kind": "touch_tip", "well": "A6", "slot": 2, "text": "Touching tip", "line": 315, "phase": "mix", "component": null}, {"kind": "drop_tip", "slot": 12, "text": "Dropping tip into Trash Bin on slot 12", "line": 316, "phase": "mix", "component": null}]</script>
+<script type="application/json" id="source-data">["\"\"\"Mixing array: a P300 adds both dyes and a P1000 adds buffer to wells A1-A6.", "", "To change the run, edit the VOLUMES table (and the deck section if the", "equipment changes).", "", "Simulate: opentrons_simulate -L labware matrix_mixing_p1000.py", "", "The -L directory must hold the two 4titude JSON definitions. If it does not,", "loading fails and the run stops, which is deliberate: the geometry below is", "specific to these plates and nothing else should be substituted for them.", "Checked against the real definitions: plate wells 36.1 mm deep, u-bottom;", "reservoir channels 39.2 mm deep, v-bottom.", "Order of addition is deliberate: dyes first, buffer last, so the buffer", "washes any dye left on the well wall down into the mix.", "\"\"\"", "", "import math", "", "metadata = {\"protocolName\": \"Mixing array\"}", "requirements = {\"robotType\": \"OT-2\", \"apiLevel\": \"2.20\"}", "", "", "# ==================== EDIT HERE ====================", "", "# Volumes in uL. One line per destination well.", "VOLUMES = {", "    #      dye1  dye2  buffer", "    \"A1\": [  30,   70,  1400],", "    \"A2\": [  40,   60,  1400],", "    \"A3\": [  50,   50,  1400],", "    \"A4\": [  60,   40,  1400],", "    \"A5\": [  70,   30,  1400],", "    \"A6\": [  80,   20,  1400],", "}", "", "# Where each component sits in the reservoir, in the same order as the table.", "# \"large\" picks the P1000 instead of the P300; \"mix_source\" stirs the stock", "# before each load (for dyes that settle).", "# \"flow_rate\" is uL/s for that component only; leave it out for water-like", "# liquids. Around 50 suits glycerol and other viscous stocks; around 100 suits", "# ethanol, where \"mix_source\": True also pre-wets the tip and steadies it.", "COMPONENTS = [", "    (\"dye1\", \"A1\", {\"mix_source\": True}),", "    (\"dye2\", \"A2\", {\"mix_source\": True}),", "    (\"buffer\", \"A3\", {\"large\": True}),", "]", "", "# Deck", "PLATE = (\"4ti0136_96_wellplate_2200ul\", 2)       # destination plate, slot 2", "RESERVOIR = (\"4ti0131_12_reservoir_21000ul\", 3)  # stocks, slot 3", "TIPS = (\"opentrons_96_tiprack_300ul\", 1)          # 300 uL tips, slot 1", "TIPS_1000 = (\"opentrons_96_tiprack_1000ul\", 4)    # 1000 uL tips, slot 4", "PIPETTE = (\"p300_single_gen2\", \"left\")", "PIPETTE_1000 = (\"p1000_single_gen2\", \"right\")", "", "DYE_MIX_TIMES = 3   # mix the stock in its source before each load", "FINAL_VOLUME = 1500  # uL every well must add up to; None to allow any total", "FINAL_TOLERANCE = 1  # uL of slack, for rounding in the spreadsheet", "MIX_TIMES = 3       # mix each finished well; 0 to skip", "MIX_VOLUME = 800    # uL per mix stroke with the P1000 (capped at 60% of the well's contents)", "MIX_FLOW_RATE = None  # uL/s while mixing a finished well; None keeps the default", "MIX_HEADROOM = 100  # uL that must stay free, because the tip displaces liquid when it mixes", "AIR_GAP = 20        # uL of air held below the liquid while the tip travels", "SOURCE_HEIGHT = 1   # mm above the bottom of the v-shaped reservoir channel", "SOURCE_DELAY = 1    # s to wait in the source after aspirating, so the tip stops dripping", "RESERVOIR_DEAD_VOLUME = 1000  # uL left in each trough channel that cannot be reached", "", "# ===================================================", "", "", "def split_volume(volume, pipette, air_gap):", "    \"\"\"Break a volume into equal portions the pipette can actually hold.\"\"\"", "    capacity = pipette.max_volume - air_gap", "    portions = max(1, math.ceil(volume / capacity))", "    portion = round(volume / portions, 1)", "    if portion < pipette.min_volume:", "        raise ValueError(", "            f\"{volume} uL cannot be split for the {pipette.name}: \"", "            f\"{portion} uL per portion is below its {pipette.min_volume} uL minimum.\"", "        )", "    return [portion] * (portions - 1) + [round(volume - portion * (portions - 1), 1)]", "", "", "def mix_heights(well, total, volume):", "    \"\"\"Two depths that both stay under the surface for the whole mix stroke.", "", "    The level drops while the stroke is drawn, so the upper pass is set from", "    the level that REMAINS, not from the full one. Heights are linear in", "    volume, which under-reads a u-bottom well near the base, so the real", "    surface is never lower than this estimate.", "    \"\"\"", "    lowered = liquid_height(well, max(0.0, total - volume))", "    high = max(3.0, round(lowered - 2.0, 1))", "    return (2.0, high)", "", "", "def mix_volume_for(total, pipette):", "    \"\"\"Mix stroke: big enough to turn the well over, within the pipette's range.\"\"\"", "    return round(min(MIX_VOLUME, 0.6 * total, pipette.max_volume), 1)", "", "", "def liquid_height(well, volume):", "    \"\"\"Rough height of a given volume in a well, for straight-sided wells.\"\"\"", "    return well.depth * min(volume / well.max_volume, 1.0)", "", "", "def set_flow_rate(pipette, rate, defaults):", "    \"\"\"Use one component's flow rate, or put the pipette's own back.\"\"\"", "    for action in (\"aspirate\", \"dispense\", \"blow_out\"):", "        setattr(pipette.flow_rate, action, defaults[pipette][action] if rate is None else rate)", "", "", "def trash_target(protocol):", "    \"\"\"The trash, as either labware or a trash bin, depending on the API level.\"\"\"", "    trash = protocol.fixed_trash", "    try:", "        return trash[\"A1\"]", "    except TypeError:", "        return trash", "", "", "def dispense_batch(protocol, pipette, source, batch, trash, mix_source=False):", "    \"\"\"One aspirate, then dispense to each destination with an air gap in transit.\"\"\"", "    load = sum(volume for name, destination, volume in batch)", "    if mix_source and DYE_MIX_TIMES:", "        pipette.mix(DYE_MIX_TIMES, min(load, pipette.max_volume - AIR_GAP), source)", "    pipette.aspirate(load, source)", "    if SOURCE_DELAY:", "        protocol.delay(seconds=SOURCE_DELAY)  # let the tip drain before it travels", "    pipette.air_gap(AIR_GAP)", "    for name, destination, volume in batch:", "        # The air gap sits below the liquid, so it goes out first. The run log", "        # therefore shows volume + air gap; this comment states the liquid alone.", "        protocol.comment(f\"    -> {name}: {volume} uL\")", "        pipette.dispense(volume + AIR_GAP, destination)", "        if pipette.current_volume > 0:", "            pipette.air_gap(AIR_GAP)  # protect the move to the next well", "    # Residual and the last air gap go to the trash, never into a well.", "    pipette.blow_out(trash)", "", "", "def run(protocol):", "    # No fallback labware: a missing 4titude definition must stop the run.", "    plate = protocol.load_labware(*PLATE)", "    reservoir = protocol.load_labware(*RESERVOIR)", "    tips = protocol.load_labware(*TIPS)", "    tips_1000 = protocol.load_labware(*TIPS_1000)", "    p300 = protocol.load_instrument(*PIPETTE, tip_racks=[tips])", "    p1000 = protocol.load_instrument(*PIPETTE_1000, tip_racks=[tips_1000])", "    trash = trash_target(protocol)", "    # Remember each pipette's own rates, so a per-component rate can be undone.", "    default_rates = {", "        p: {a: getattr(p.flow_rate, a) for a in (\"aspirate\", \"dispense\", \"blow_out\")}", "        for p in (p300, p1000)", "    }", "", "    def pipette_for(options):", "        return p1000 if options.get(\"large\") else p300", "", "    # --- Checks before any tip is picked up -------------------------------", "    # The component table first: two stocks sharing a channel would pass every", "    # volume check, because the volumes stay right while the identities do not.", "    seen_names, seen_wells = {}, {}", "    for name, source_well, _ in COMPONENTS:", "        if name in seen_names:", "            raise ValueError(f\"{name} is listed twice in COMPONENTS.\")", "        if source_well in seen_wells:", "            raise ValueError(", "                f\"{name} and {seen_wells[source_well]} are both assigned to \"", "                f\"reservoir {source_well}. Give every stock its own channel.\"", "            )", "        if source_well not in reservoir.wells_by_name():", "            raise ValueError(", "                f\"{name}: {source_well} is not a channel on \"", "                f\"{reservoir.load_name}.\"", "            )", "        seen_names[name] = source_well", "        seen_wells[source_well] = name", "", "    for well, volumes in VOLUMES.items():", "        if len(volumes) != len(COMPONENTS):", "            raise ValueError(f\"{well}: expected one volume per component.\")", "        if well not in plate.wells_by_name():", "            raise ValueError(f\"{well}: not a well on {plate.load_name}.\")", "        for (name, _, options), volume in zip(COMPONENTS, volumes):", "            pipette = pipette_for(options)", "            if volume < 0:", "                raise ValueError(f\"{well}, {name}: negative volume ({volume} uL).\")", "            if volume != 0 and volume < pipette.min_volume:", "                raise ValueError(", "                    f\"{well}, {name}: {volume} uL is below the \"", "                    f\"{pipette.name} minimum of {pipette.min_volume} uL.\"", "                )", "            if volume != 0:", "                split_volume(volume, pipette, AIR_GAP)  # raises if it cannot be split", "        total = sum(volumes)", "        if FINAL_VOLUME is not None and abs(total - FINAL_VOLUME) > FINAL_TOLERANCE:", "            raise ValueError(", "                f\"{well}: the volumes add up to {total} uL, not the \"", "                f\"{FINAL_VOLUME} uL final volume ({total - FINAL_VOLUME:+} uL out). \"", "                \"Correct the row, or set FINAL_VOLUME = None to allow any total.\"", "            )", "        if total > plate[well].max_volume:", "            raise ValueError(", "                f\"{well}: total {total} uL exceeds the well's \"", "                f\"{plate[well].max_volume} uL.\"", "            )", "        if MIX_TIMES and total + MIX_HEADROOM > plate[well].max_volume:", "            raise ValueError(", "                f\"{well}: {total} uL leaves less than {MIX_HEADROOM} uL free in a \"", "                f\"{plate[well].max_volume} uL well, so the mixing tip would \"", "                \"overflow it. Use a larger vessel or set MIX_TIMES = 0.\"", "            )", "        if MIX_TIMES and mix_volume_for(total, p1000) < p1000.min_volume:", "            raise ValueError(", "                f\"{well}: total {total} uL is too small to mix with the \"", "                f\"{p1000.name}; lower MIX_VOLUME or set MIX_TIMES = 0.\"", "            )", "", "    # Print the plan so the operator can check what goes where before the run.", "    # Getting the combination right matters more than a percent of volume.", "    protocol.comment(", "        \"=== plan: volume in uL per destination well\"", "        + (f\", final volume {FINAL_VOLUME} uL ===\" if FINAL_VOLUME else \" ===\")", "    )", "    protocol.comment(\"well   \" + \"\".join(f\"{name:>10}\" for name, _, _ in COMPONENTS) + f\"{'total':>10}\")", "    for well, volumes in VOLUMES.items():", "        protocol.comment(", "            f\"{well:<7}\" + \"\".join(f\"{volume:>10}\" for volume in volumes)", "            + f\"{sum(volumes):>10}\"", "        )", "", "    # Total each component, so an underfilled trough is caught before the run.", "    for i, (name, source_well, _) in enumerate(COMPONENTS):", "        needed = sum(volumes[i] for volumes in VOLUMES.values())", "        if needed == 0:", "            continue", "        required = needed + RESERVOIR_DEAD_VOLUME", "        capacity = reservoir[source_well].max_volume", "        protocol.comment(", "            f\"{name}: fill reservoir {source_well} with at least {required} uL \"", "            f\"({needed} uL used + {RESERVOIR_DEAD_VOLUME} uL dead volume).\"", "        )", "        if required > capacity:", "            raise ValueError(", "                f\"{name}: needs {required} uL but reservoir {source_well} \"", "                f\"holds only {capacity} uL.\"", "            )", "        liquid = protocol.define_liquid(name, f\"{name} stock\", None)", "        reservoir[source_well].load_liquid(liquid, required)", "", "    # --- Each component: one tip, into every well -------------------------", "    for i, (name, source_well, options) in enumerate(COMPONENTS):", "        if not any(volumes[i] > 0 for volumes in VOLUMES.values()):", "            continue", "        protocol.comment(f\"--- {name} from reservoir {source_well} ---\")", "        pipette = pipette_for(options)", "        set_flow_rate(pipette, options.get(\"flow_rate\"), default_rates)", "        source = reservoir[source_well].bottom(SOURCE_HEIGHT)", "", "        # Collect every dose in well order first, splitting oversized ones,", "        # so the run log reads A1, A2, A3... with nothing interleaved.", "        doses = []", "        for well, volumes in VOLUMES.items():", "            if volumes[i] <= 0:", "                continue", "            destination = plate[well].top(-2)  # stays clear of the liquid", "            for portion in split_volume(volumes[i], pipette, AIR_GAP):", "                doses.append((well, destination, portion))", "", "        # Group consecutive doses into one tip load where they fit.", "        capacity = pipette.max_volume - AIR_GAP", "        batches = []", "        batch = []", "        batch_volume = 0.0", "        for well, destination, volume in doses:", "            if batch and batch_volume + volume > capacity:", "                batches.append(batch)", "                batch = []", "                batch_volume = 0.0", "            batch.append((well, destination, volume))", "            batch_volume += volume", "        if batch:", "            batches.append(batch)", "", "        pipette.pick_up_tip()", "        for batch in batches:", "            dispense_batch(", "                protocol, pipette, source, batch, trash,", "                mix_source=options.get(\"mix_source\", False),", "            )", "        pipette.drop_tip()", "        set_flow_rate(pipette, None, default_rates)", "", "    # --- Mix each finished well with the P1000 ----------------------------", "    if MIX_TIMES:", "        set_flow_rate(p1000, MIX_FLOW_RATE, default_rates)", "        for well, volumes in VOLUMES.items():", "            total = sum(volumes)", "            volume = mix_volume_for(total, p1000)", "            surface = liquid_height(plate[well], total)", "            heights = mix_heights(plate[well], total, volume)", "            protocol.comment(", "                f\"--- mixing {well}: {total} uL, liquid about \"", "                f\"{round(surface, 1)} mm deep, strokes at \"", "                f\"{heights[0]} and {heights[1]} mm ---\"", "            )", "            p1000.pick_up_tip()", "            # Low pass moves the dense bottom layer, high pass turns the column", "            # over. Both stay submerged even at the bottom of the stroke.", "            for height in heights:", "                p1000.mix(MIX_TIMES, volume, plate[well].bottom(height))", "            p1000.blow_out(plate[well].top(-2))", "            # Only on the plate: the reservoir definition sets touchTipDisabled.", "            p1000.touch_tip(plate[well])", "            p1000.drop_tip()", ""]</script>
+<script>
+(function () {
+  "use strict";
+  const STEPS = JSON.parse(document.getElementById("steps-data").textContent);
+  const SOURCE = JSON.parse(document.getElementById("source-data").textContent);
+  const COMPONENTS = [
+    { name: "dye1", res: "A1", fill: 1330, varName: "--dye1" },
+    { name: "dye2", res: "A2", fill: 1270, varName: "--dye2" },
+    { name: "buffer", res: "A3", fill: 9400, varName: "--buffer" }
+  ];
+  const DEST = ["A1", "A2", "A3", "A4", "A5", "A6"];
+  const FINAL = 1500;
+  const ROWS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  const SVGNS = "http://www.w3.org/2000/svg";
+
+  /* ---------- deck geometry (mm, OT-2 slot 127.76 x 85.48) ---------- */
+  const SLOT_W = 128, SLOT_H = 86, GAP = 6;
+  function slotXY(slot) {
+    const col = (slot - 1) % 3, row = Math.floor((slot - 1) / 3);
+    return { x: col * (SLOT_W + GAP), y: (3 - row) * (SLOT_H + GAP) };
+  }
+  // Offsets taken from the 4titude definitions: plate A1 at x 14, y 74.5 in an
+  // 85.5 mm plate; trough A1 at x 12.4, channel 9 x 71.8 mm centred at y 42.6.
+  const PITCH = 9;
+  const PLATE = { x0: 14, y0: 85.5 - 74.5 };
+  const RACK = { x0: 14.38, y0: 11.24 };
+  const TROUGH = { x0: 12.4, yc: 85.3 - 42.6, half: 35.9, w: 9 };
+  function gridXY(slot, well) {
+    const o = slotXY(slot), g = slot === 2 ? PLATE : RACK;
+    const row = ROWS.indexOf(well[0]), col = parseInt(well.slice(1), 10) - 1;
+    return { x: o.x + g.x0 + col * PITCH, y: o.y + g.y0 + row * PITCH };
+  }
+  function troughXY(slot, well) {
+    const o = slotXY(slot);
+    const col = parseInt(well.slice(1), 10) - 1;
+    return { x: o.x + TROUGH.x0 + col * PITCH, y: o.y + TROUGH.yc };
+  }
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  const deck = document.getElementById("deck");
+  const wellRects = {}, wellFills = {}, tipNodes = { 1: {}, 4: {} };
+
+  function drawDeck() {
+    for (let slot = 1; slot <= 12; slot++) {
+      const o = slotXY(slot);
+      const known = { 1: "Tips 300 µL", 2: "Plate 2.2 mL", 3: "Reservoir", 4: "Tips 1000 µL", 12: "Trash" }[slot];
+      el("rect", {
+        x: o.x, y: o.y, width: SLOT_W, height: SLOT_H, rx: 4,
+        class: "deck-slot" + (known ? "" : " empty")
+      }, deck);
+      el("text", { x: o.x + 4, y: o.y + SLOT_H - 3, class: "slot-num" }, deck).textContent = slot;
+      if (known) {
+        el("text", { x: o.x + 14, y: o.y + SLOT_H - 3, class: "lw-label" }, deck).textContent = known;
+      }
+    }
+    // tip racks
+    [1, 4].forEach(function (slot) {
+      ROWS.forEach(function (r) {
+        for (let c = 1; c <= 12; c++) {
+          const p = gridXY(slot, r + c);
+          tipNodes[slot][r + c] = el("circle", { cx: p.x, cy: p.y, r: 2.7, class: "tip loaded" }, deck);
+        }
+      });
+    });
+    // destination plate
+    ROWS.forEach(function (r) {
+      for (let c = 1; c <= 12; c++) {
+        const name = r + c, p = gridXY(2, name), live = DEST.indexOf(name) >= 0;
+        el("rect", {
+          x: p.x - 3.8, y: p.y - 3.8, width: 7.6, height: 7.6, rx: 1.2,
+          class: "well-bg" + (live ? "" : " idle")
+        }, deck);
+        if (live) {
+          wellFills[name] = el("rect", {
+            x: p.x - 3.4, y: p.y + 3.4, width: 6.8, height: 0, rx: 1
+          }, deck);
+          wellRects[name] = el("text", {
+            x: p.x, y: p.y - 5.2, class: "lw-label", "text-anchor": "middle"
+          }, deck);
+          wellRects[name].textContent = name;
+        }
+      }
+    });
+    // reservoir channels
+    window.__resFills = {};
+    for (let c = 1; c <= 12; c++) {
+      const name = "A" + c, p = troughXY(3, name);
+      el("rect", { x: p.x - TROUGH.w / 2 + 0.4, y: p.y - TROUGH.half, width: TROUGH.w - 0.8,
+        height: TROUGH.half * 2, rx: 1.5, class: "well-bg" + (c > 3 ? " idle" : "") }, deck);
+      if (c <= 3) {
+        window.__resFills[name] = el("rect", { x: p.x - TROUGH.w / 2 + 0.8, y: p.y - TROUGH.half + 0.4,
+          width: TROUGH.w - 1.6, height: TROUGH.half * 2 - 0.8, rx: 1.2 }, deck);
+      }
+    }
+    // trash
+    const t = slotXY(12);
+    el("rect", { x: t.x + 10, y: t.y + 12, width: SLOT_W - 20, height: SLOT_H - 30, rx: 3, class: "well-bg" }, deck);
+    window.__trashLabel = el("text", { x: t.x + SLOT_W / 2, y: t.y + SLOT_H / 2 + 2, class: "lw-label", "text-anchor": "middle" }, deck);
+
+    window.__ring = el("rect", { x: -6, y: -6, width: 11, height: 11, rx: 2, class: "active-ring", opacity: 0 }, deck);
+    const head = el("g", { class: "head", transform: "translate(60,200)" }, deck);
+    el("rect", { x: -7, y: -40, width: 14, height: 30, rx: 2.5, class: "head-body" }, head);
+    window.__headTip = el("path", { d: "M -3.2 -10 L 3.2 -10 L 1.4 0 L -1.4 0 Z", class: "head-tip" }, head);
+    window.__headLiquid = el("rect", { x: -1.6, y: -2, width: 3.2, height: 0, class: "head-tip" }, head);
+    window.__headLabel = el("text", { x: 9, y: -26, class: "head-label" }, head);
+    window.__head = head;
+  }
+
+  /* ---------- replay ---------- */
+  function stateAt(index) {
+    const wells = {}, res = {}, used = { 1: [], 4: [] };
+    DEST.forEach(function (w) { wells[w] = { dye1: 0, dye2: 0, buffer: 0 }; });
+    COMPONENTS.forEach(function (c) { res[c.res] = c.fill; });
+    let tip = null, trashTips = 0, blowOuts = 0, target = null, slot = null;
+
+    for (let i = 0; i <= index && i < STEPS.length; i++) {
+      const s = STEPS[i];
+      if (s.well && s.slot) { target = s.well; slot = s.slot; }
+      switch (s.kind) {
+        case "pick_up_tip":
+          tip = { component: s.component, liquid: 0, air: 0, rack: s.slot, well: s.well };
+          used[s.slot].push(s.well);
+          break;
+        case "aspirate":
+          if (tip) tip.liquid += s.volume;
+          if (res[s.well] !== undefined && s.slot === 3) res[s.well] -= s.volume;
+          break;
+        case "air_gap":
+          if (tip) tip.air += s.volume;
+          break;
+        case "dispense":
+          if (wells[s.well] && s.component) wells[s.well][s.component] += s.liquid;
+          if (tip) { tip.liquid = Math.max(0, tip.liquid - s.liquid); tip.air = 0; }
+          break;
+        case "blow_out":
+          if (tip) { tip.liquid = 0; tip.air = 0; }
+          if (s.slot === 12) blowOuts++;
+          break;
+        case "drop_tip":
+          tip = null; trashTips++;
+          break;
+        default:
+          break;
+      }
+    }
+    return { wells: wells, res: res, used: used, tip: tip, trashTips: trashTips, blowOuts: blowOuts, target: target, slot: slot };
+  }
+
+  const css = getComputedStyle(document.documentElement);
+  function token(name) { return css.getPropertyValue(name).trim() || "#888"; }
+  function parseHex(hex) {
+    const h = hex.replace("#", "");
+    const n = h.length === 3 ? h.split("").map(function (c) { return c + c; }).join("") : h;
+    return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)];
+  }
+  function wellColour(w) {
+    const dye = w.dye1 + w.dye2;
+    if (dye <= 0) return { colour: token("--buffer"), alpha: w.buffer > 0 ? 0.35 : 0 };
+    const f = w.dye1 / dye;
+    const a = parseHex(token("--dye1")), b = parseHex(token("--dye2"));
+    const rgb = [0, 1, 2].map(function (i) { return Math.round(a[i] * f + b[i] * (1 - f)); });
+    return { colour: "rgb(" + rgb.join(",") + ")", alpha: 1 };
+  }
+
+  /* ---------- render ---------- */
+  const logBox = document.getElementById("log"), codeBox = document.getElementById("code");
+  let logRows = [], codeRows = [];
+
+  function buildLog() {
+    const frag = document.createDocumentFragment();
+    STEPS.forEach(function (s, i) {
+      const b = document.createElement("button");
+      b.className = "logline" + (s.kind === "section" ? " section" : "");
+      b.type = "button";
+      b.innerHTML = '<span class="n">' + String(i + 1).padStart(3, "0") + "</span>";
+      b.appendChild(document.createTextNode(s.text));
+      b.addEventListener("click", function () { pause(); show(i); });
+      frag.appendChild(b);
+      logRows.push(b);
+    });
+    logBox.appendChild(frag);
+
+    const cfrag = document.createDocumentFragment();
+    SOURCE.forEach(function (text, i) {
+      const d = document.createElement("div");
+      d.className = "codeline";
+      d.innerHTML = '<span class="n">' + String(i + 1).padStart(3, " ") + "  </span>";
+      d.appendChild(document.createTextNode(text));
+      cfrag.appendChild(d);
+      codeRows.push(d);
+    });
+    codeBox.appendChild(cfrag);
+  }
+
+  function buildPanels() {
+    const tbody = document.getElementById("plate-rows");
+    DEST.forEach(function (w) {
+      const tr = document.createElement("tr");
+      tr.id = "row-" + w;
+      tr.innerHTML = '<td>' + w + '</td><td class="swatch-cell"><i class="swatch" id="sw-' + w +
+        '"></i></td><td id="c-' + w + '-dye1">0</td><td id="c-' + w + '-dye2">0</td><td id="c-' + w +
+        '-buffer">0</td><td id="c-' + w + '-total">0</td>';
+      tbody.appendChild(tr);
+    });
+    const bars = document.getElementById("res-bars");
+    COMPONENTS.forEach(function (c) {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML = '<span class="nm">' + c.name + '</span><span class="bar"><i id="res-' + c.name +
+        '" style="width:100%;background:var(' + c.varName + ')"></i></span><span class="amt" id="resv-' +
+        c.name + '">' + c.fill + ' &micro;L</span>';
+      bars.appendChild(row);
+    });
+    const jumps = document.getElementById("jumps");
+    STEPS.forEach(function (s, i) {
+      if (s.kind !== "section") return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = s.text.split(" (")[0];
+      b.addEventListener("click", function () { pause(); show(i); });
+      jumps.appendChild(b);
+    });
+  }
+
+  const KIND_LABEL = {
+    section: "Phase", pick_up_tip: "Pick up tip", aspirate: "Aspirate", air_gap: "Air gap",
+    dispense: "Dispense", blow_out: "Blow out", mix: "Mix", touch_tip: "Touch tip",
+    drop_tip: "Drop tip", delay: "Pause in the source"
+  };
+
+  let current = -1;
+  function show(index) {
+    index = Math.max(0, Math.min(STEPS.length - 1, index));
+    current = index;
+    const s = STEPS[index], st = stateAt(index);
+
+    // wells
+    DEST.forEach(function (w) {
+      const c = st.wells[w], total = c.dye1 + c.dye2 + c.buffer;
+      const paint = wellColour(c);
+      const h = 6.8 * Math.min(1, total / FINAL);
+      const p = gridXY(2, w);
+      wellFills[w].setAttribute("height", h.toFixed(2));
+      wellFills[w].setAttribute("y", (p.y + 3.4 - h).toFixed(2));
+      wellFills[w].setAttribute("fill", paint.colour);
+      wellFills[w].setAttribute("opacity", paint.alpha);
+      document.getElementById("sw-" + w).style.background = total > 0 ? paint.colour : "transparent";
+      document.getElementById("sw-" + w).style.opacity = total > 0 ? paint.alpha : 1;
+      ["dye1", "dye2", "buffer"].forEach(function (k) {
+        document.getElementById("c-" + w + "-" + k).textContent = Math.round(c[k]);
+      });
+      document.getElementById("c-" + w + "-total").textContent = Math.round(total);
+      document.getElementById("row-" + w).classList.toggle("lit", s.well === w && s.slot === 2);
+    });
+    // reservoir
+    COMPONENTS.forEach(function (c) {
+      const left = Math.max(0, st.res[c.res]);
+      document.getElementById("res-" + c.name).style.width = (100 * left / c.fill).toFixed(1) + "%";
+      document.getElementById("resv-" + c.name).textContent = Math.round(left) + " µL";
+      const f = window.__resFills[c.res];
+      const frac = Math.min(1, left / c.fill);
+      const H = TROUGH.half * 2 - 0.8;
+      f.setAttribute("height", (H * frac).toFixed(2));
+      f.setAttribute("y", (troughXY(3, c.res).y + TROUGH.half - 0.4 - H * frac).toFixed(2));
+      f.setAttribute("fill", token(c.varName));
+      f.setAttribute("opacity", 0.85);
+    });
+    // tips
+    [1, 4].forEach(function (slot) {
+      const used = st.used[slot];
+      Object.keys(tipNodes[slot]).forEach(function (w) {
+        tipNodes[slot][w].classList.toggle("used", used.indexOf(w) >= 0);
+      });
+    });
+    window.__trashLabel.textContent = st.trashTips + " tips, " + st.blowOuts + " blow-outs";
+
+    // head position
+    // A step with no location of its own (a pause) leaves the head where the
+    // last located step put it, so scrubbing never shows it in a stale place.
+    const pSlot = s.slot || st.slot, pWell = s.well || st.target;
+    let pos = null;
+    if (pSlot === 12) { const t = slotXY(12); pos = { x: t.x + SLOT_W / 2, y: t.y + SLOT_H / 2 }; }
+    else if (pSlot === 3 && pWell) pos = troughXY(3, pWell);
+    else if (pSlot && pWell) pos = gridXY(pSlot, pWell);
+    if (pos) {
+      window.__head.setAttribute("transform", "translate(" + pos.x.toFixed(1) + "," + pos.y.toFixed(1) + ")");
+      window.__ring.setAttribute("x", (pos.x - 5.5).toFixed(1));
+      window.__ring.setAttribute("y", (pos.y - 5.5).toFixed(1));
+      window.__ring.setAttribute("opacity", s.slot ? 1 : 0.35);
+    } else {
+      window.__ring.setAttribute("opacity", 0);
+    }
+    const pipName = st.tip ? (st.tip.rack === 4 ? "P1000" : "P300") : "";
+    window.__headLabel.textContent = pipName;
+    const carried = st.tip ? st.tip.liquid : 0;
+    const hl = Math.min(9, carried / 120);
+    window.__headLiquid.setAttribute("height", hl.toFixed(2));
+    window.__headLiquid.setAttribute("y", (-hl).toFixed(2));
+    window.__headLiquid.setAttribute("fill", st.tip && st.tip.component
+      ? token("--" + (st.tip.component === "buffer" ? "buffer" : st.tip.component))
+      : token("--surface-2"));
+    window.__headTip.setAttribute("opacity", st.tip ? 1 : 0.25);
+
+    // read-out
+    document.getElementById("now-kind").textContent =
+      (KIND_LABEL[s.kind] || s.kind) + (s.well ? " — " + s.well : "");
+    document.getElementById("now-detail").textContent = s.text;
+    document.getElementById("pip-tip").textContent = st.tip ? pipName : "none";
+    document.getElementById("pip-tip-sub").textContent = st.tip
+      ? "tip " + st.tip.well + " from slot " + st.tip.rack + (st.tip.component ? ", carrying " + st.tip.component : "")
+      : "no tip attached";
+    document.getElementById("pip-vol").textContent = Math.round(carried) + " µL";
+    document.getElementById("pip-vol-sub").textContent = st.tip
+      ? "plus " + Math.round(st.tip.air) + " µL air gap"
+      : "liquid + air gap";
+
+    // log + code highlight
+    logRows.forEach(function (r, i) { r.classList.toggle("lit", i === index); });
+    const row = logRows[index];
+    if (row) scrollIntoBox(logBox, row);
+    codeRows.forEach(function (r) { r.classList.remove("lit"); });
+    if (s.line && codeRows[s.line - 1]) {
+      codeRows[s.line - 1].classList.add("lit");
+      scrollIntoBox(codeBox, codeRows[s.line - 1]);
+    }
+    document.getElementById("counter").textContent = (index + 1) + " / " + STEPS.length;
+    document.getElementById("scrub").value = index;
+  }
+
+  function scrollIntoBox(box, node) {
+    const top = node.offsetTop - box.clientHeight / 2 + node.offsetHeight / 2;
+    box.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
+
+  /* ---------- playback ---------- */
+  let timer = null;
+  function playing() { return timer !== null; }
+  function pause() {
+    if (timer) { clearInterval(timer); timer = null; }
+    document.getElementById("play").textContent = "Play";
+  }
+  function play() {
+    if (playing()) { pause(); return; }
+    if (current >= STEPS.length - 1) show(0);
+    const ms = parseInt(document.getElementById("speed").value, 10);
+    document.getElementById("play").textContent = "Pause";
+    timer = setInterval(function () {
+      if (current >= STEPS.length - 1) { pause(); return; }
+      show(current + 1);
+    }, ms);
+  }
+
+  document.getElementById("play").addEventListener("click", play);
+  document.getElementById("fwd").addEventListener("click", function () { pause(); show(current + 1); });
+  document.getElementById("back").addEventListener("click", function () { pause(); show(current - 1); });
+  document.getElementById("scrub").addEventListener("input", function (e) {
+    pause(); show(parseInt(e.target.value, 10));
+  });
+  document.getElementById("speed").addEventListener("change", function () {
+    if (playing()) { pause(); play(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+    if (e.key === " ") { e.preventDefault(); play(); }
+    else if (e.key === "ArrowRight") { pause(); show(current + 1); }
+    else if (e.key === "ArrowLeft") { pause(); show(current - 1); }
+  });
+
+  drawDeck();
+  buildPanels();
+  buildLog();
+  document.getElementById("scrub").max = STEPS.length - 1;
+  document.getElementById("chip-steps").textContent = STEPS.length + " actions";
+  show(0);
+})();
+</script>
+</body>
+</html>
