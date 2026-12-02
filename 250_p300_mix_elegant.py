@@ -1,25 +1,30 @@
 metadata = {"protocolName": "Mixing array - 250 uL P300 test"}
 requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
-# Volumes in uL, one value per well, filling the plate across rows from A1
-DYE1 = [30, 40, 50, 60, 70, 80]
-DYE2 = [70, 60, 50, 40, 30, 20]
 FINAL_VOLUME = 250  # buffer fills each well to this volume
 
-# Mixing: (times, uL per stroke)
-DYE_MIX = (3, 200)    # in the reservoir, before each dye aspiration
-WELL_MIX = (3, 100)   # in each well at the end
+# Tubes to fill, and the volume in uL each one gets, in the same order
+WELLS = ["A1", "A2", "A3", "A4", "A5", "A6"]
+DYE1 = [30, 40, 50, 60, 70, 80]
+DYE2 = [70, 60, 50, 40, 30, 20]
 
-DISPOSAL_VOLUME = 20  # extra uL per aspiration, blown back into the source
+# Reservoir well holding each component
+SOURCES = {
+    "A1": DYE1,
+    "A2": DYE2,
+}
+BUFFER_SOURCE = "A3"
+
+SOURCE_MIX = (3, 200)  # (times, uL) in the reservoir before each component aspiration
+WELL_MIX = (3, 100)    # (times, uL) in each well at the end
+DISPOSAL_VOLUME = 20   # extra uL per aspiration, blown back into the source
 
 # Tip heights in mm
-RESERVOIR_HEIGHT = 2  # above the reservoir floor, for aspirating and dye mixing
+RESERVOIR_HEIGHT = 2  # above the reservoir floor, for aspirating and source mixing
 DISPENSE_DEPTH = 2    # below the well rim, for dispensing and blow-out
 WELL_MIX_HEIGHT = 2   # above the well floor, for the final mix
 
-assert len(DYE1) == len(DYE2), "DYE1 and DYE2 must have one value per well"
-BUFFER = [FINAL_VOLUME - a - b for a, b in zip(DYE1, DYE2)]
-
+BUFFER = [FINAL_VOLUME - sum(v) for v in zip(*SOURCES.values(), strict=True)]
 
 def run(protocol):
     tips = protocol.load_labware("opentrons_96_tiprack_300ul", 1)
@@ -27,14 +32,18 @@ def run(protocol):
     reservoir = protocol.load_labware("4ti0131_12_reservoir_21000ul", 3)
     p300 = protocol.load_instrument("p300_single_gen2", "right", tip_racks=[tips])
 
-    wells = [w for row in plate.rows() for w in row][:len(DYE1)]
-    source = lambda w: reservoir[w].bottom(RESERVOIR_HEIGHT)
-    dests = [w.top(-DISPENSE_DEPTH) for w in wells]
-    settings = dict(disposal_volume=DISPOSAL_VOLUME, blow_out=True, blowout_location="source well")
+    wells = [plate[w] for w in WELLS]
 
-    p300.distribute(DYE1, source("A1"), dests, mix_before=DYE_MIX, **settings)
-    p300.distribute(DYE2, source("A2"), dests, mix_before=DYE_MIX, **settings)
-    p300.distribute(BUFFER, source("A3"), dests, **settings)
+    def add(source, volumes, **kwargs):
+        pairs = [(v, w.top(-DISPENSE_DEPTH)) for v, w in zip(volumes, wells) if v > 0]
+        vols, dests = zip(*pairs)
+        p300.distribute(list(vols), reservoir[source].bottom(RESERVOIR_HEIGHT), list(dests),
+                        disposal_volume=DISPOSAL_VOLUME, blow_out=True,
+                        blowout_location="source well", **kwargs)
+
+    for source, volumes in SOURCES.items():
+        add(source, volumes, mix_before=SOURCE_MIX)
+    add(BUFFER_SOURCE, BUFFER)
 
     for w in wells:
         p300.pick_up_tip()
