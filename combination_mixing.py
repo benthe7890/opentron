@@ -17,7 +17,7 @@ A1,400,50,60,40
 A2,400,20,60,30
 A3,400,30,60,20
 A4,400,60,60,30
-A5,400,40,40,10
+A5,400,40,40,20
 A6,400,60,40,40
 """
 
@@ -26,10 +26,10 @@ A6,400,60,40,40
 # above. Stocks sit in row D and water in C6, so no stock well shares a name
 # with a tube.
 STOCKS = [
-    ("water", "C6", 5000),
-    ("var1", "D1", 5000),
-    ("var2", "D2", 5000),
-    ("var3", "D3", 5000),
+    ("water", "D1", 5000),
+    ("var1", "A1", 5000),
+    ("var2", "B1", 5000),
+    ("var3", "C1", 5000),
 ]
 WATER = STOCKS[0][0]
 STOCK_WELL = {name: well for name, well, _ in STOCKS}
@@ -38,8 +38,8 @@ STOCK_WELL = {name: well for name, well, _ in STOCKS}
 # ---- Deck -------------------------------------------------------------------
 
 TIPS = ("opentrons_96_tiprack_300ul", 1)
-TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 2)
-RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)
+TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 3)
+RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 2)
 PIPETTE = ("p300_single_gen2", "right")
 
 
@@ -51,9 +51,9 @@ DYE_ASPIRATE, DYE_DISPENSE = 15, 10
 BLOW_OUT = 20
 
 # Speeds in mm/s
-TRAVEL_SPEED = 600
-WITHDRAW_SPEED = 30
-TOUCH_SPEED = 150
+TRAVEL_SPEED = 400
+WITHDRAW_SPEED = 10
+TOUCH_SPEED = 100
 
 # Heights in mm
 DRAW_HEIGHT = 2      # above the reservoir floor
