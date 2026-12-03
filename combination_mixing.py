@@ -13,12 +13,12 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 # io.StringIO(RECIPES) in read_recipes() to open(<path>, newline="").
 RECIPES = """
 well,final,var1,var2,var3
-A1,250,50,60,40
-A2,250,20,60,30
-A3,250,30,60,20
-A4,250,60,60,30
-A5,250,40,40,10
-A6,250,60,40,40
+A1,400,50,60,40
+A2,400,20,60,30
+A3,400,30,60,20
+A4,400,60,60,30
+A5,400,40,40,10
+A6,400,60,40,40
 """
 
 # Each stock, its reservoir well, and how much it starts with (uL).
@@ -26,10 +26,10 @@ A6,250,60,40,40
 # above. Stocks sit in row D and water in C6, so no stock well shares a name
 # with a tube.
 STOCKS = [
-    ("water", "C6", 1500),
-    ("var1", "D1", 1000),
-    ("var2", "D2", 1000),
-    ("var3", "D3", 1000),
+    ("water", "C6", 5000),
+    ("var1", "D1", 5000),
+    ("var2", "D2", 5000),
+    ("var3", "D3", 5000),
 ]
 WATER = STOCKS[0][0]
 STOCK_WELL = {name: well for name, well, _ in STOCKS}
@@ -40,7 +40,7 @@ STOCK_WELL = {name: well for name, well, _ in STOCKS}
 TIPS = ("opentrons_96_tiprack_300ul", 1)
 TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 2)
 RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)
-PIPETTE = ("p300_single_gen2", "left")
+PIPETTE = ("p300_single_gen2", "right")
 
 
 # ---- How to move ------------------------------------------------------------
@@ -48,16 +48,16 @@ PIPETTE = ("p300_single_gen2", "left")
 # Flow rates in uL/s
 WATER_ASPIRATE, WATER_DISPENSE = 40, 30
 DYE_ASPIRATE, DYE_DISPENSE = 15, 10
-BLOW_OUT = 10
+BLOW_OUT = 20
 
 # Speeds in mm/s
-TRAVEL_SPEED = 60
-WITHDRAW_SPEED = 5
-TOUCH_SPEED = 10
+TRAVEL_SPEED = 600
+WITHDRAW_SPEED = 30
+TOUCH_SPEED = 150
 
 # Heights in mm
-DRAW_HEIGHT = 1      # above the reservoir floor
-DISPENSE_HEIGHT = 1  # above the tube floor
+DRAW_HEIGHT = 2      # above the reservoir floor
+DISPENSE_HEIGHT = 2  # above the tube floor
 MIX_HEIGHT = 2       # above the tube floor
 EXIT_DEPTH = 2       # below the rim, for touch tip and blow-out
 
@@ -108,21 +108,34 @@ def run(protocol):
         pipette.touch_tip(tube, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
         pause()
 
-    # Finish one tube before starting the next, with a fresh tip every time.
+    # Water first, one tip for every tube. The tubes are still empty, so the
+    # tip never touches dye and is safe to reuse.
+    pipette.pick_up_tip()
+    set_pace_for(WATER)
+    for tube_name, recipe in recipes.items():
+        if WATER in recipe:
+            tube = tubes[tube_name]
+            draw(WATER, recipe[WATER])
+            pipette.dispense(recipe[WATER], tube.bottom(DISPENSE_HEIGHT), push_out=0)
+            pause()
+            leave_tube(tube)
+    pipette.drop_tip()
+
+    # Then the dyes, a fresh tip for each, finishing one tube before the next.
     for tube_name, recipe in recipes.items():
         tube = tubes[tube_name]
-        last_liquid = list(recipe)[-1]
+        dyes = {liquid: uL for liquid, uL in recipe.items() if liquid != WATER}
 
-        for liquid, volume in recipe.items():
+        for liquid, volume in dyes.items():
             pipette.pick_up_tip()
             set_pace_for(liquid)
             draw(liquid, volume)
 
             pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
             pause()
-            if liquid == last_liquid:
+            if liquid == list(dyes)[-1]:
                 pipette.mix(*TUBE_MIX, tube.bottom(MIX_HEIGHT))
-            elif liquid != WATER:
+            else:
                 rinse_tip(pipette, tube, min(volume, recipe.get(WATER, 0)))
 
             leave_tube(tube)
