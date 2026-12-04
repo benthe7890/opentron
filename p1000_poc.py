@@ -8,10 +8,9 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # ---- What to make -----------------------------------------------------------
 
-# One row per tube: its final volume, then the uL of each stock. Water is not
-# listed; every tube is topped up with water to its final volume.
-# Same layout as combination_volumes.csv. To read that file instead, change
-# io.StringIO(RECIPES) in read_recipes() to open(<path>, newline="").
+# One row per tube: its final volume, then the uL of each dye. Every tube is
+# topped up with water to its final volume. To read combination_volumes.csv
+# instead, change io.StringIO(...) in read_recipes() to open(<path>, newline="").
 RECIPES = """
 well,final,var1,var2,var3
 A1,400,50,60,40
@@ -22,61 +21,48 @@ A5,400,40,40,20
 A6,400,60,40,40
 """
 
-# Each stock, its well, and how much it starts with (uL).
-# Water comes first and goes in first; it sits in B4 of the Falcon rack and is
-# moved by the P1000. The dyes sit in the reservoir and are moved by the P300.
-# The other names must match the columns above.
-STOCKS = [
-    ("water", "B4", 5000),
-    ("var1", "A1", 5000),
-    ("var2", "B1", 5000),
-    ("var3", "C1", 5000),
-]
-WATER = STOCKS[0][0]
-STOCK_WELL = {name: well for name, well, _ in STOCKS}
+# (well, starting uL). Water is in B4 of the Falcon rack and goes in first, by
+# P1000. The dyes are in the reservoir, by P300; names must match the columns.
+WATER = ("B4", 40000)
+DYES = {
+    "var1": ("A1", 5000),
+    "var2": ("B1", 5000),
+    "var3": ("C1", 5000),
+}
 
 
 # ---- Deck -------------------------------------------------------------------
 
-TIPS = ("opentrons_96_tiprack_300ul", 1)
 TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 3)
 RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 2)
-PIPETTE = ("p300_single_gen2", "right")
-
-# Water: P1000 on the left, drawing from B4 (a 50 mL tube) of the Falcon rack.
+WATER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
+TIPS = ("opentrons_96_tiprack_300ul", 1)
 WATER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
-WATER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)  # water in B4, NOT the slot-2 reservoir
-WATER_PIPETTE = ("p1000_single_gen2", "left")
+PIPETTE = ("p300_single_gen2", "right")         # dyes
+WATER_PIPETTE = ("p1000_single_gen2", "left")   # water
 
 
 # ---- How to move ------------------------------------------------------------
 
-# Flow rates in uL/s
-WATER_ASPIRATE, WATER_DISPENSE = 40, 30
-DYE_ASPIRATE, DYE_DISPENSE = 15, 10
+WATER_RATES = (40, 30)  # aspirate, dispense in uL/s
+DYE_RATES = (15, 10)
 BLOW_OUT = 20
 
-# Speeds in mm/s
-TRAVEL_SPEED = 400
+TRAVEL_SPEED = 400      # mm/s
 WITHDRAW_SPEED = 10
 TOUCH_SPEED = 100
 
-# Heights in mm
-DRAW_HEIGHT = 2      # above the reservoir floor
-DISPENSE_HEIGHT = 2  # above the tube floor
-EXIT_DEPTH = 2       # below the rim, for touch tip and blow-out
-
+DRAW_HEIGHT = 2         # mm above the stock's floor
+DISPENSE_HEIGHT = 2     # mm above the tube's floor
+EXIT_DEPTH = 2          # mm below the rim, for touch tip and blow-out
 PAUSE_SECONDS = 1
-# uL: a P1000 trip that fills several tubes draws this much extra, so the last
-# tube still gets a full dose. The extra goes back into B4, and those tubes get
-# no blow-out. A trip for one tube needs no extra and blows out in the tube.
+
+# A water trip that fills several tubes draws this much extra (uL) so the last
+# tube still gets a full dose; the extra goes back into B4.
 WATER_BUFFER = 50
-# Times and uL: stir a stock ONCE, the first time the pipette touches it. That
-# is enough now that a stock's draws all happen in one block. Set the times to
-# 0 for a liquid that cannot settle; raise the volume for bacteria.
+# Stir each dye stock once, before its first draw: (times, uL). Times = 0 to skip.
+# The tubes themselves are never mixed: cap and invert them by hand.
 STOCK_MIX = (3, 100)
-# The tubes are not mixed by the robot at all: capping and inverting them by
-# hand mixes better and keeps the tip out of the mixture.
 
 
 # ---- Protocol ---------------------------------------------------------------
@@ -88,55 +74,26 @@ def run(protocol):
     p300 = protocol.load_instrument(*PIPETTE, tip_racks=[protocol.load_labware(*TIPS)])
     p1000 = protocol.load_instrument(*WATER_PIPETTE,
                                      tip_racks=[protocol.load_labware(*WATER_TIPS)])
-    for pip in (p300, p1000):
-        pip.default_speed = TRAVEL_SPEED
-        pip.flow_rate.blow_out = BLOW_OUT
+    for pipette, (aspirate, dispense) in ((p1000, WATER_RATES), (p300, DYE_RATES)):
+        pipette.default_speed = TRAVEL_SPEED
+        pipette.flow_rate.aspirate = aspirate
+        pipette.flow_rate.dispense = dispense
+        pipette.flow_rate.blow_out = BLOW_OUT
 
-    # Water comes from the Falcon rack with the P1000; every dye from the
-    # reservoir with the P300.
-    source = {name: (water_rack if name == WATER else reservoir)[well]
-              for name, well, _ in STOCKS}
-    pipette_for = {name: p1000 if name == WATER else p300 for name, _, _ in STOCKS}
+    water = water_rack[WATER[0]]
+    stocks = {"water": (water, WATER[1])}
+    stocks.update({name: (reservoir[well], fill) for name, (well, fill) in DYES.items()})
 
     # Check everything before any liquid moves.
-    recipes = read_recipes(tubes, pipette_for)
-    check_stocks_are_enough(recipes, source)
+    recipes = read_recipes(tubes, p1000, p300)
+    check_stocks_are_enough(recipes, stocks)
     protocol.comment(f"Making {len(recipes)} tubes: {', '.join(recipes)}")
-    stirred = set()
 
     def pause():
         protocol.delay(seconds=PAUSE_SECONDS)
 
-    def set_pace_for(liquid):
-        is_water = liquid == WATER
-        pipette = pipette_for[liquid]
-        pipette.flow_rate.aspirate = WATER_ASPIRATE if is_water else DYE_ASPIRATE
-        pipette.flow_rate.dispense = WATER_DISPENSE if is_water else DYE_DISPENSE
-
-    def transfer(liquid, doses):
-        """One draw from the liquid's stock, then each (tube, uL) dose in turn.
-
-        A draw for several tubes carries a buffer that goes back to the stock;
-        a draw for one tube is blown out in that tube. Tip stays on.
-        """
-        pipette, stock = pipette_for[liquid], source[liquid]
-        buffer = WATER_BUFFER if len(doses) > 1 else 0
-        if liquid != WATER and STOCK_MIX[0] and liquid not in stirred:
-            pipette.mix(*STOCK_MIX, stock.bottom(DRAW_HEIGHT))
-            stirred.add(liquid)
-        pipette.aspirate(sum(v for _, v in doses) + buffer, stock.bottom(DRAW_HEIGHT))
-        pause()
-        leave(pipette, stock)
-
-        for tube, volume in doses:
-            pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
-            pause()
-            leave(pipette, tube, blow_out=not buffer)  # above the liquid, so no bubbles
-
-        if buffer:
-            pipette.blow_out(stock.top(-EXIT_DEPTH))
-
     def leave(pipette, well, blow_out=False):
+        """Rise slowly to just below the rim, optionally blow out, touch tip."""
         exit_point = well.top(-EXIT_DEPTH)
         pipette.move_to(exit_point, force_direct=True, speed=WITHDRAW_SPEED)
         if blow_out:
@@ -144,43 +101,61 @@ def run(protocol):
         pipette.touch_tip(well, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
         pause()
 
-    # Water first, with the P1000 and one tip for every tube. The tubes are
-    # still empty, so the tip never touches dye and is safe to reuse. Each
-    # tube gets its full tips first, then the remainders share trips.
-    water_doses = [(tubes[name], recipe[WATER])
-                   for name, recipe in recipes.items() if WATER in recipe]
+    def draw(pipette, stock, volume):
+        pipette.aspirate(volume, stock.bottom(DRAW_HEIGHT))
+        pause()
+        leave(pipette, stock)
+
+    def give(pipette, tube, volume, blow_out):
+        pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
+        pause()
+        leave(pipette, tube, blow_out)  # above the liquid, so no bubbles
+
+    # Water first, one P1000 tip for every tube: the tubes are still empty, so
+    # the tip never touches dye. A shared trip returns its buffer to B4; a
+    # single-tube trip blows out in the tube instead.
+    doses = [(tubes[name], recipe["water"]) for name, recipe in recipes.items()
+             if "water" in recipe]
     p1000.pick_up_tip()
-    set_pace_for(WATER)
-    for trip in trips(water_doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
-        transfer(WATER, trip)
+    for trip in trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
+        buffer = WATER_BUFFER if len(trip) > 1 else 0
+        draw(p1000, water, sum(volume for _, volume in trip) + buffer)
+        for tube, volume in trip:
+            give(p1000, tube, volume, blow_out=not buffer)
+        if buffer:
+            p1000.blow_out(water.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then ONE STOCK AT A TIME: each stock goes to all of its tubes in a single
-    # block, with a fresh tip for every tube. A tip that has been in a tube
-    # never goes back to a stock, and because a stock's draws now happen one
-    # after another, stirring it once at the start of its block is enough.
-    for liquid in (name for name, _, _ in STOCKS if name != WATER):
+    # Then one dye at a time, a fresh tip per tube, so a tip that has been in a
+    # tube never goes back to a stock. Stirring once per dye is enough because
+    # all of its draws happen together.
+    for name in DYES:
+        stock = stocks[name][0]
+        stir = STOCK_MIX[0] > 0
         for tube_name, recipe in recipes.items():
-            if liquid not in recipe:
+            if name not in recipe:
                 continue
             p300.pick_up_tip()
-            set_pace_for(liquid)
-            transfer(liquid, [(tubes[tube_name], recipe[liquid])])
+            if stir:
+                p300.mix(*STOCK_MIX, stock.bottom(DRAW_HEIGHT))
+                stir = False
+            draw(p300, stock, recipe[name])
+            give(p300, tubes[tube_name], recipe[name], blow_out=True)
             p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
                      "5-6 times before using or reading it.")
 
 
-# ---- Trips ------------------------------------------------------------------
+# ---- Water trips ------------------------------------------------------------
 
 def trips(doses, tip, buffer, smallest):
     """Plan the water trips: full tips first, then the remainders shared.
 
-    Every tube first gets as many full tips (`tip` uL) as fit in its dose, one
-    tube per trip. What each tube still needs is then packed, in tube order,
-    into shared trips that leave room for the buffer. For 6 tubes of 1350 uL:
-    six trips of 1000 uL, then 350 + 350 per trip, so 9 trips in all.
+    Each tube first gets as many full tips as fit in its dose, one tube per
+    trip. The leftovers are then packed, in tube order, into shared trips that
+    leave room for the buffer. For 6 tubes of 1350 uL: six trips of 1000 uL,
+    then 350 + 350 per trip, so 9 trips in all.
     """
     remainders = []
     for tube, volume in doses:
@@ -208,11 +183,17 @@ def trips(doses, tip, buffer, smallest):
 
 # ---- Recipes and checks -----------------------------------------------------
 
-def read_recipes(tubes, pipette_for):
-    """Turn the table into {tube: {liquid: uL}}, water first, in STOCKS order."""
+def read_recipes(tubes, water_pipette, dye_pipette):
+    """Turn the table into {tube: {liquid: uL}}, water first, zeros left out."""
     rows = csv.DictReader(io.StringIO(RECIPES.strip()))
-    check_columns_are_stocks(rows.fieldnames)
-    check_stocks_are_distinct()
+    unknown = set(rows.fieldnames) - {"well", "final"} - set(DYES)
+    if unknown:
+        raise ValueError(f"The table has columns that are not dyes: {sorted(unknown)}")
+    # Two dyes in one well would put the wrong liquid in a tube while every
+    # volume still looks right.
+    wells = [well for well, _ in DYES.values()]
+    if len(set(wells)) < len(wells):
+        raise ValueError(f"Each dye needs its own well: {DYES}")
 
     recipes = {}
     for row in rows:
@@ -227,43 +208,28 @@ def read_recipes(tubes, pipette_for):
         if sum(dyes.values()) > final:
             raise ValueError(f"{tube}: the dyes add up to more than {final} uL.")
 
-        recipe = {WATER: round(final - sum(dyes.values()), 1), **dyes}
-        recipes[tube] = {name: recipe[name] for name, _, _ in STOCKS if recipe.get(name, 0) > 0}
+        recipe = {"water": round(final - sum(dyes.values()), 1)}
+        recipe.update({name: dyes.get(name, 0) for name in DYES})
+        recipes[tube] = {name: uL for name, uL in recipe.items() if uL > 0}
 
+        # Water may be any size, as trips() splits it. Each dye must be one
+        # draw, because its tip has been in a tube and cannot go back.
         for liquid, volume in recipes[tube].items():
-            # Water may be any size, as trips() splits it. Each dye is one
-            # draw, because its tip has been in a tube and cannot go back.
-            pipette = pipette_for[liquid]
-            largest = math.inf if liquid == WATER else pipette.max_volume
+            pipette = water_pipette if liquid == "water" else dye_pipette
+            largest = math.inf if liquid == "water" else pipette.max_volume
             if not pipette.min_volume <= volume <= largest:
                 raise ValueError(f"{tube}: the {pipette.name} cannot move {volume} uL of {liquid} "
                                  f"(it takes {pipette.min_volume}-{largest} uL).")
-
     return recipes
 
 
-def check_columns_are_stocks(columns):
-    unknown = set(columns) - {"well", "final"} - set(STOCK_WELL)
-    if unknown:
-        raise ValueError(f"The table has columns that are not stocks: {sorted(unknown)}")
-
-
-def check_stocks_are_distinct():
-    # Two stocks with the same name or well would put the wrong liquid in a
-    # tube while every volume still looks right. Water has a rack of its own.
-    names = [name for name, _, _ in STOCKS]
-    wells = [well for name, well, _ in STOCKS if name != WATER]
-    if len(set(names)) < len(names) or len(set(wells)) < len(wells):
-        raise ValueError(f"Each stock needs its own name and its own well: {STOCKS}")
-
-
-def check_stocks_are_enough(recipes, source):
-    for name, well, fill in STOCKS:
+def check_stocks_are_enough(recipes, stocks):
+    for name, (well, fill) in stocks.items():
         doses = [recipe[name] for recipe in recipes.values() if name in recipe]
         needed = sum(doses)
-        if name != WATER and doses and STOCK_MIX[0]:
-            # The stir happens on the first draw, at full fill, so the well only
-            # has to be deep enough to take one stroke.
+        if name != "water" and doses and STOCK_MIX[0]:
+            # The stir happens at full fill, so the well needs one stroke's worth.
             needed = max(needed, STOCK_MIX[1])
-        if not needed <= fill <= source[name].max_volume:
-            raise ValueError(f"{name} in {well}: needs {needed} uL but starts with {fill} uL.")
+        if not needed <= fill <= well.max_volume:
+            raise ValueError(f"{name} in {well.well_name}: needs {needed} uL "
+                             f"but starts with {fill} uL.")
