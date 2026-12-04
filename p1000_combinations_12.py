@@ -2,7 +2,13 @@ import csv
 import io
 import math
 
-metadata = {"protocolName": "Combination test - 12 tubes from a 3x3 source matrix"}
+metadata = {
+    "protocolName": "Combination test - 12 tubes from a 3x3 source matrix",
+    "description": "Fills tubes A1-C4 to 500 uL: 4 pure rhodamine+fluorescein mixes "
+                   "of 20-40 uL each, topped with water. Takes about 35 minutes "
+                   "(48 P300 tips, 1 P1000 tip). Expected 485/520 and 570/633 "
+                   "readings are in expected_output_12.csv.",
+}
 requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 
