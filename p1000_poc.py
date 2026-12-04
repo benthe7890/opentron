@@ -33,8 +33,10 @@ DYES = {
 
 # ---- Deck -------------------------------------------------------------------
 
-TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 3)
-RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 2)
+TUBES = ("opentrons_24_tuberack_eppendorf_1.5ml_safelock_snapcap", 2)
+# The reservoir sits in slot 3 because the left-mount P1000 cannot reach the
+# far-right column of slot 3: touch tip in tube A6 there hit the +X hard limit.
+RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)
 WATER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
 TIPS = ("opentrons_96_tiprack_300ul", 1)
 WATER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
@@ -54,8 +56,11 @@ TOUCH_SPEED = 50
 
 DRAW_HEIGHT = 2         # mm above the dye well's floor
 WATER_DRAW_HEIGHT = 30  # mm above B4's floor; keep it below the water surface
-DISPENSE_HEIGHT = 2     # mm above the tube's floor
-EXIT_DEPTH = 2          # mm below the rim, for touch tip and blow-out
+DISPENSE_HEIGHT = 2     # mm above the tube's floor, for dyes
+WATER_DISPENSE_HEIGHT = 20  # mm above the tube's floor, for water
+# mm below the rim where the tip rises to, touches tip and blows out
+EXIT_DEPTH = 2          # Eppendorf tubes and dye wells
+WATER_EXIT_DEPTH = 2    # the Falcon tube (B4)
 PAUSE_SECONDS = 1
 
 # A water trip that fills several tubes draws this much extra (uL) so the last
@@ -93,22 +98,22 @@ def run(protocol):
     def pause():
         protocol.delay(seconds=PAUSE_SECONDS)
 
-    def leave(pipette, well, blow_out=False):
+    def leave(pipette, well, blow_out=False, depth=EXIT_DEPTH):
         """Rise slowly to just below the rim, optionally blow out, touch tip."""
-        exit_point = well.top(-EXIT_DEPTH)
+        exit_point = well.top(-depth)
         pipette.move_to(exit_point, force_direct=True, speed=WITHDRAW_SPEED)
         if blow_out:
             pipette.blow_out(exit_point)
-        pipette.touch_tip(well, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
+        pipette.touch_tip(well, v_offset=-depth, speed=TOUCH_SPEED)
         pause()
 
-    def draw(pipette, stock, volume, height=DRAW_HEIGHT):
+    def draw(pipette, stock, volume, height=DRAW_HEIGHT, depth=EXIT_DEPTH):
         pipette.aspirate(volume, stock.bottom(height))
         pause()
-        leave(pipette, stock)
+        leave(pipette, stock, depth=depth)
 
-    def give(pipette, tube, volume, blow_out):
-        pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
+    def give(pipette, tube, volume, blow_out, height=DISPENSE_HEIGHT):
+        pipette.dispense(volume, tube.bottom(height), push_out=0)
         pause()
         leave(pipette, tube, blow_out)  # above the liquid, so no bubbles
 
@@ -120,11 +125,12 @@ def run(protocol):
     p1000.pick_up_tip()
     for trip in trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
         buffer = WATER_BUFFER if len(trip) > 1 else 0
-        draw(p1000, water, sum(volume for _, volume in trip) + buffer, WATER_DRAW_HEIGHT)
+        draw(p1000, water, sum(volume for _, volume in trip) + buffer,
+             WATER_DRAW_HEIGHT, WATER_EXIT_DEPTH)
         for tube, volume in trip:
-            give(p1000, tube, volume, blow_out=not buffer)
+            give(p1000, tube, volume, not buffer, WATER_DISPENSE_HEIGHT)
         if buffer:
-            p1000.blow_out(water.top(-EXIT_DEPTH))
+            p1000.blow_out(water.top(-WATER_EXIT_DEPTH))
     p1000.drop_tip()
 
     # Then one dye at a time, a fresh tip per tube, so a tip that has been in a
