@@ -18,7 +18,7 @@ OUTPUT = "expected_output_12.csv"
 
 rows = []
 for row in csv.DictReader(io.StringIO(RECIPES.strip())):
-    tube, final = row.pop("well"), float(row.pop("final"))
+    tube, final = row.pop("tube"), float(row.pop("final"))
     rhodamine = fluorescein = 0.0
     for name, uL in row.items():
         r, f = map(float, name.split("+"))
