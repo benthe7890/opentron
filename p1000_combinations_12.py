@@ -6,7 +6,6 @@ has been in a tube never goes back to a source. The tubes are not mixed: cap
 and invert them by hand.
 """
 import csv
-import io
 
 metadata = {
     "protocolName": "Combination test - 12 tubes from a 3x3 source matrix",
@@ -20,39 +19,19 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # ---- What to make -----------------------------------------------------------
 
-# The source matrix, A1-C3 of the reservoir. Each mix is named rhodamine +
-# fluorescein, the ratio of the two stocks in it; there is no water in it.
-# fill is the uL in the well at the start: make it up from the two stock columns.
-SOURCES = """
-mix,well,fill,rhodamine_stock_uL,fluorescein_stock_uL
-50+50,A1,560,280,280
-50+100,A2,470,160,310
-50+150,A3,400,100,300
-100+50,B1,440,290,150
-100+100,B2,420,210,210
-100+150,B3,230,90,140
-150+50,C1,320,240,80
-150+100,C2,550,330,220
-150+150,C3,780,390,390
-"""
-
-# One row per tube in the tube rack: its final volume, then the uL of each mix.
-# Water makes up the rest.
-RECIPES = """
-tube,final,50+50,50+100,50+150,100+50,100+100,100+150,150+50,150+100,150+150
-A1,500,20,50,80,0,0,0,0,0,170
-A2,500,20,0,0,0,20,0,50,0,120
-A3,500,90,0,0,90,0,90,0,0,130
-A4,500,20,0,0,80,90,0,0,180,0
-B1,500,0,0,0,40,100,0,0,190,70
-B2,500,160,20,0,0,0,0,90,0,100
-B3,500,0,130,0,0,70,0,110,0,40
-B4,500,0,0,20,0,120,0,0,140,110
-C1,500,140,0,20,90,0,0,20,0,0
-C2,500,80,110,60,0,0,30,0,0,0
-C3,500,0,60,190,0,0,0,30,0,20
-C4,500,0,70,0,110,0,80,0,20,0
-"""
+# PLACEHOLDERS: the absolute path to each CSV. Each file must be at this path
+# on the robot AND on the computer running the Opentrons app, as both load the
+# protocol; if it is missing, the run stops with an error naming the file.
+#
+# sources_3x3.csv - mix,well,fill,rhodamine_stock_uL,fluorescein_stock_uL
+#   The source matrix, A1-C3 of the reservoir. Each mix is named rhodamine +
+#   fluorescein, the ratio of the two stocks in it; there is no water in it.
+#   fill is the uL in the well at the start: make it up from the stock columns.
+# recipes_12.csv - tube,final,<one column per mix>
+#   One row per tube in the tube rack: its final volume, then the uL of each
+#   mix. Water makes up the rest.
+SOURCES_CSV = "/ABSOLUTE/PATH/TO/sources_3x3.csv"
+RECIPES_CSV = "/ABSOLUTE/PATH/TO/recipes_12.csv"
 
 WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
@@ -109,7 +88,7 @@ def run(protocol):
 
     # Check everything before any liquid moves.
     sources = {row["mix"]: (reservoir[row["well"]], float(row["fill"]))
-               for row in read(SOURCES)}
+               for row in read(SOURCES_CSV)}
     recipes = read_recipes(sources, tubes, p300, p1000)
     check_sources_are_enough(sources, recipes)
     for tube, recipe in recipes.items():
@@ -181,20 +160,26 @@ def water_trips(doses, tip):
 
 # ---- Reading and checking the tables ----------------------------------------
 
-def read(table):
-    return list(csv.DictReader(io.StringIO(table.strip())))
+def read(path):
+    """The rows of the CSV at path, as dicts."""
+    try:
+        with open(path, newline="") as file:
+            return list(csv.DictReader(file))
+    except FileNotFoundError:
+        raise FileNotFoundError(f"No CSV at {path}. Copy it there on this machine "
+                                "or change the path at the top of the protocol.") from None
 
 
 def read_recipes(sources, tubes, p300, p1000):
     """{tube: {"water": uL, mix: uL, ...}}, leaving out zeros."""
     recipes = {}
-    for row in read(RECIPES):
+    for row in read(RECIPES_CSV):
         tube, final = row.pop("tube"), float(row.pop("final"))
         if tube in recipes:
-            raise ValueError(f"{tube} is in RECIPES twice.")
+            raise ValueError(f"{tube} is in {RECIPES_CSV} twice.")
         unknown = set(row) - set(sources)
         if unknown:
-            raise ValueError(f"RECIPES has mixes that are not in SOURCES: {sorted(unknown)}")
+            raise ValueError(f"{RECIPES_CSV} has mixes that are not in {SOURCES_CSV}: {sorted(unknown)}")
         if not 0 < final <= tubes[tube].max_volume:
             raise ValueError(f"{tube}: {final:g} uL does not fit the tube.")
         mixes = {mix: float(uL) for mix, uL in row.items() if float(uL) > 0}

@@ -1,6 +1,5 @@
-"""Write expected_output_12.csv: the reading to expect from each tube that
-p1000_combinations_12.py makes. Run `python3 expected_12.py` after changing
-its SOURCES or RECIPES table.
+"""Write expected_output_12.csv: the reading to expect from each tube in
+recipes_12.csv. Run `python3 expected_12.py` after changing recipes_12.csv.
 
 A source well "r+f" is r parts rhodamine stock to f parts fluorescein stock,
 so each uL drawn from it carries r/(r+f) uL of rhodamine stock and f/(r+f) of
@@ -9,15 +8,18 @@ crosstalk between the dyes. At STOCK_RFU = 1 the readings are relative to the
 undiluted stock; put in what each stock reads on your plate reader to get RFU.
 """
 import csv
-import io
+from pathlib import Path
 
-from p1000_combinations_12 import RECIPES
+HERE = Path(__file__).parent
 
 STOCK_RFU = {"485/520": 1, "570/633": 1}  # fluorescein, rhodamine
-OUTPUT = "expected_output_12.csv"
+RECIPES_CSV = HERE / "recipes_12.csv"
+OUTPUT = HERE / "expected_output_12.csv"
 
 rows = []
-for row in csv.DictReader(io.StringIO(RECIPES.strip())):
+with open(RECIPES_CSV, newline="") as file:
+    recipes = list(csv.DictReader(file))
+for row in recipes:
     tube, final = row.pop("tube"), float(row.pop("final"))
     rhodamine = fluorescein = 0.0
     for name, uL in row.items():
@@ -31,4 +33,4 @@ with open(OUTPUT, "w", newline="") as file:
     writer = csv.writer(file)
     writer.writerow(["well", "485/520", "570/633"])
     writer.writerows(rows)
-print(f"Wrote {len(rows)} tubes to {OUTPUT}")
+print(f"Wrote {len(rows)} tubes to {OUTPUT.name}")
