@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 
 metadata = {"protocolName": "Combination POC - water first, then one stock at a time"}
 requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
@@ -66,6 +67,10 @@ DISPENSE_HEIGHT = 2  # above the tube floor
 EXIT_DEPTH = 2       # below the rim, for touch tip and blow-out
 
 PAUSE_SECONDS = 1
+# uL: a P1000 trip that fills several tubes draws this much extra, so the last
+# tube still gets a full dose. The extra goes back into B4, and those tubes get
+# no blow-out. A trip for one tube needs no extra and blows out in the tube.
+WATER_BUFFER = 50
 # Times and uL: stir a stock ONCE, the first time the pipette touches it. That
 # is enough now that a stock's draws all happen in one block. Set the times to
 # 0 for a liquid that cannot settle; raise the volume for bacteria.
@@ -108,32 +113,46 @@ def run(protocol):
         pipette.flow_rate.aspirate = WATER_ASPIRATE if is_water else DYE_ASPIRATE
         pipette.flow_rate.dispense = WATER_DISPENSE if is_water else DYE_DISPENSE
 
-    def transfer(liquid, volume, tube):
-        """Draw from the liquid's stock and drop it in the tube; tip stays on."""
+    def transfer(liquid, doses):
+        """One draw from the liquid's stock, then each (tube, uL) dose in turn.
+
+        A draw for several tubes carries a buffer that goes back to the stock;
+        a draw for one tube is blown out in that tube. Tip stays on.
+        """
         pipette, stock = pipette_for[liquid], source[liquid]
+        buffer = WATER_BUFFER if len(doses) > 1 else 0
         if liquid != WATER and STOCK_MIX[0] and liquid not in stirred:
             pipette.mix(*STOCK_MIX, stock.bottom(DRAW_HEIGHT))
             stirred.add(liquid)
-        pipette.aspirate(volume, stock.bottom(DRAW_HEIGHT))
+        pipette.aspirate(sum(v for _, v in doses) + buffer, stock.bottom(DRAW_HEIGHT))
         pause()
-        pipette.move_to(stock.top(-EXIT_DEPTH), force_direct=True, speed=WITHDRAW_SPEED)
-        pipette.touch_tip(stock, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
+        leave(pipette, stock)
 
-        pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
-        pause()
-        exit_point = tube.top(-EXIT_DEPTH)
+        for tube, volume in doses:
+            pipette.dispense(volume, tube.bottom(DISPENSE_HEIGHT), push_out=0)
+            pause()
+            leave(pipette, tube, blow_out=not buffer)  # above the liquid, so no bubbles
+
+        if buffer:
+            pipette.blow_out(stock.top(-EXIT_DEPTH))
+
+    def leave(pipette, well, blow_out=False):
+        exit_point = well.top(-EXIT_DEPTH)
         pipette.move_to(exit_point, force_direct=True, speed=WITHDRAW_SPEED)
-        pipette.blow_out(exit_point)  # above the liquid, so no bubbles
-        pipette.touch_tip(tube, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
+        if blow_out:
+            pipette.blow_out(exit_point)
+        pipette.touch_tip(well, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
         pause()
 
     # Water first, with the P1000 and one tip for every tube. The tubes are
-    # still empty, so the tip never touches dye and is safe to reuse.
+    # still empty, so the tip never touches dye and is safe to reuse. Each
+    # tube gets its full tips first, then the remainders share trips.
+    water_doses = [(tubes[name], recipe[WATER])
+                   for name, recipe in recipes.items() if WATER in recipe]
     p1000.pick_up_tip()
     set_pace_for(WATER)
-    for tube_name, recipe in recipes.items():
-        if WATER in recipe:
-            transfer(WATER, recipe[WATER], tubes[tube_name])
+    for trip in trips(water_doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
+        transfer(WATER, trip)
     p1000.drop_tip()
 
     # Then ONE STOCK AT A TIME: each stock goes to all of its tubes in a single
@@ -146,11 +165,45 @@ def run(protocol):
                 continue
             p300.pick_up_tip()
             set_pace_for(liquid)
-            transfer(liquid, recipe[liquid], tubes[tube_name])
+            transfer(liquid, [(tubes[tube_name], recipe[liquid])])
             p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
                      "5-6 times before using or reading it.")
+
+
+# ---- Trips ------------------------------------------------------------------
+
+def trips(doses, tip, buffer, smallest):
+    """Plan the water trips: full tips first, then the remainders shared.
+
+    Every tube first gets as many full tips (`tip` uL) as fit in its dose, one
+    tube per trip. What each tube still needs is then packed, in tube order,
+    into shared trips that leave room for the buffer. For 6 tubes of 1350 uL:
+    six trips of 1000 uL, then 350 + 350 per trip, so 9 trips in all.
+    """
+    remainders = []
+    for tube, volume in doses:
+        full, rest = divmod(volume, tip)
+        fills = [tip] * int(full)
+        if 0 < rest < smallest and fills:
+            # Too little left to pipette, so the last full tip gives some up.
+            fills[-1] -= smallest - rest
+            rest = smallest
+        for fill in fills:
+            yield [(tube, fill)]
+        if rest:
+            remainders.append((tube, rest))
+
+    trip, load = [], 0
+    for tube, volume in remainders:
+        if trip and load + volume > tip - buffer:
+            yield trip
+            trip, load = [], 0
+        trip.append((tube, volume))
+        load += volume
+    if trip:
+        yield trip
 
 
 # ---- Recipes and checks -----------------------------------------------------
@@ -178,10 +231,13 @@ def read_recipes(tubes, pipette_for):
         recipes[tube] = {name: recipe[name] for name, _, _ in STOCKS if recipe.get(name, 0) > 0}
 
         for liquid, volume in recipes[tube].items():
+            # Water may be any size, as trips() splits it. Each dye is one
+            # draw, because its tip has been in a tube and cannot go back.
             pipette = pipette_for[liquid]
-            if not pipette.min_volume <= volume <= pipette.max_volume:
+            largest = math.inf if liquid == WATER else pipette.max_volume
+            if not pipette.min_volume <= volume <= largest:
                 raise ValueError(f"{tube}: the {pipette.name} cannot move {volume} uL of {liquid} "
-                                 f"(it takes {pipette.min_volume}-{pipette.max_volume} uL).")
+                                 f"(it takes {pipette.min_volume}-{largest} uL).")
 
     return recipes
 
