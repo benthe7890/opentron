@@ -13,12 +13,12 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 # instead, change io.StringIO(...) in read_recipes() to open(<path>, newline="").
 RECIPES = """
 well,final,var1,var2,var3
-A1,400,50,60,40
-A2,400,20,60,30
-A3,400,30,60,20
-A4,400,60,60,30
-A5,400,40,40,20
-A6,400,60,40,40
+A1,1500,50,60,40
+A2,1500,20,60,30
+A3,1500,30,60,20
+A4,1500,60,60,30
+A5,1500,40,40,20
+A6,1500,60,40,40
 """
 
 # (well, starting uL). Water is in B4 of the Falcon rack and goes in first, by
@@ -44,13 +44,13 @@ WATER_PIPETTE = ("p1000_single_gen2", "left")   # water
 
 # ---- How to move ------------------------------------------------------------
 
-WATER_RATES = (40, 30)  # aspirate, dispense in uL/s
+WATER_RATES = (40, 150)  # aspirate, dispense in uL/s
 DYE_RATES = (15, 10)
 BLOW_OUT = 20
 
 TRAVEL_SPEED = 400      # mm/s
 WITHDRAW_SPEED = 10
-TOUCH_SPEED = 100
+TOUCH_SPEED = 50
 
 DRAW_HEIGHT = 2         # mm above the dye well's floor
 WATER_DRAW_HEIGHT = 30  # mm above B4's floor; keep it below the water surface
