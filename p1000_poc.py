@@ -44,7 +44,7 @@ WATER_PIPETTE = ("p1000_single_gen2", "left")   # water
 
 # ---- How to move ------------------------------------------------------------
 
-WATER_RATES = (40, 150)  # aspirate, dispense in uL/s
+WATER_RATES = (40, 100)  # aspirate, dispense in uL/s
 DYE_RATES = (15, 10)
 BLOW_OUT = 20
 
