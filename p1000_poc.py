@@ -52,7 +52,8 @@ TRAVEL_SPEED = 400      # mm/s
 WITHDRAW_SPEED = 10
 TOUCH_SPEED = 100
 
-DRAW_HEIGHT = 2         # mm above the stock's floor
+DRAW_HEIGHT = 2         # mm above the dye well's floor
+WATER_DRAW_HEIGHT = 30  # mm above B4's floor; keep it below the water surface
 DISPENSE_HEIGHT = 2     # mm above the tube's floor
 EXIT_DEPTH = 2          # mm below the rim, for touch tip and blow-out
 PAUSE_SECONDS = 1
@@ -101,8 +102,8 @@ def run(protocol):
         pipette.touch_tip(well, v_offset=-EXIT_DEPTH, speed=TOUCH_SPEED)
         pause()
 
-    def draw(pipette, stock, volume):
-        pipette.aspirate(volume, stock.bottom(DRAW_HEIGHT))
+    def draw(pipette, stock, volume, height=DRAW_HEIGHT):
+        pipette.aspirate(volume, stock.bottom(height))
         pause()
         leave(pipette, stock)
 
@@ -119,7 +120,7 @@ def run(protocol):
     p1000.pick_up_tip()
     for trip in trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
         buffer = WATER_BUFFER if len(trip) > 1 else 0
-        draw(p1000, water, sum(volume for _, volume in trip) + buffer)
+        draw(p1000, water, sum(volume for _, volume in trip) + buffer, WATER_DRAW_HEIGHT)
         for tube, volume in trip:
             give(p1000, tube, volume, blow_out=not buffer)
         if buffer:
