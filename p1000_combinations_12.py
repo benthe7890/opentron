@@ -12,21 +12,44 @@ metadata = {
 requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 
-# ---- Inputs -----------------------------------------------------------------
+# ---- What to make -----------------------------------------------------------
 
-# PLACEHOLDERS: put the absolute path to each CSV here. The files must exist
-# wherever the protocol is analysed and run (on the robot, e.g. under
-# /data/user_storage/). make_combinations_12.py writes recipes_12.csv.
-SOURCES_CSV = "/ABSOLUTE/PATH/TO/sources_3x3.csv"   # well,rhodamine,fluorescein,fill
-RECIPES_CSV = "/ABSOLUTE/PATH/TO/recipes_12.csv"    # well,final,<one column per source>
+# The source matrix, A1-C3 of the reservoir. Each well holds only its pure
+# mix, rhodamine + fluorescein stock in the ratio of its label (no water):
+# make it up with the two stock columns, which add up to fill.
+SOURCES = """
+well,rhodamine,fluorescein,fill,rhodamine_stock_uL,fluorescein_stock_uL
+A1,50,50,560,280,280
+A2,50,100,470,160,310
+A3,50,150,400,100,300
+B1,100,50,440,290,150
+B2,100,100,420,210,210
+B3,100,150,230,90,140
+C1,150,50,320,240,80
+C2,150,100,550,330,220
+C3,150,150,780,390,390
+"""
+
+# One row per output tube, A1-C4 of the tube rack: its final volume, then the
+# uL from each source (named rhodamine+fluorescein). Water tops it up.
+RECIPES = """
+well,final,50+50,50+100,50+150,100+50,100+100,100+150,150+50,150+100,150+150
+A1,500,20,50,80,0,0,0,0,0,170
+A2,500,20,0,0,0,20,0,50,0,120
+A3,500,90,0,0,90,0,90,0,0,130
+A4,500,20,0,0,80,90,0,0,180,0
+B1,500,0,0,0,40,100,0,0,190,70
+B2,500,160,20,0,0,0,0,90,0,100
+B3,500,0,130,0,0,70,0,110,0,40
+B4,500,0,0,20,0,120,0,0,140,110
+C1,500,140,0,20,90,0,0,20,0,0
+C2,500,80,110,60,0,0,30,0,0,0
+C3,500,0,60,190,0,0,0,30,0,20
+C4,500,0,70,0,110,0,80,0,20,0
+"""
 
 # Water is in B4 of the Falcon rack and goes in first, by P1000.
 WATER = ("B4", 40000)
-
-
-def read_text(path):
-    with open(path, newline="") as file:
-        return file.read()
 
 
 def read_sources(text):
@@ -41,8 +64,7 @@ def read_sources(text):
     return sources
 
 
-DYES = read_sources(read_text(SOURCES_CSV))
-RECIPES = read_text(RECIPES_CSV)
+DYES = read_sources(SOURCES)
 
 
 def describe(tube, recipe):
