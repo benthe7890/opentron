@@ -62,7 +62,7 @@ TOUCH_SPEED = 50
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
 DISPENSE_HEIGHT = 2
-WATER_DRAW_HEIGHT = 5    # must stay below the water surface
+WATER_DRAW_HEIGHT = 10   # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
