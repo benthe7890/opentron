@@ -49,26 +49,26 @@ WATER_PIPETTE = ("p1000_single_gen2", "left")  # water
 # ---- How to move ------------------------------------------------------------
 
 # Flow rates in uL/s; pairs are (aspirate, dispense).
-WATER_RATES = (200, 250)
-MIX_RATES = (15, 10)     # slow, for accurate small doses
+WATER_RATES = (400, 500)
+MIX_RATES = (150, 150)     # slow, for accurate small doses
 STIR_FLOW = 60
-BLOW_OUT = 20
+BLOW_OUT = 100
 
 # Speeds in mm/s.
-TRAVEL_SPEED = 400
-WITHDRAW_SPEED = 10      # rising out of the liquid
-TOUCH_SPEED = 50
+TRAVEL_SPEED = 600
+WITHDRAW_SPEED = 150      # rising out of the liquid
+TOUCH_SPEED = 100
 
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
-DISPENSE_HEIGHT = 2
+DISPENSE_HEIGHT = 4
 WATER_DRAW_HEIGHT = 10   # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
-PAUSE_SECONDS = 1
+PAUSE_SECONDS = 0.01
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
-STOCK_MIX = (3, 100)     # stir a source: times, uL (0 times = never)
+STOCK_MIX = (3, 200)     # stir a source: times, uL (0 times = never)
 RESTIR_EVERY = 8         # stir again after this many tubes (0 = only once)
 
 
