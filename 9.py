@@ -30,8 +30,8 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 # recipes_12.csv - tube,final,<one column per mix>
 #   One row per tube in the tube rack: its final volume, then the uL of each
 #   mix. Water makes up the rest.
-SOURCES_CSV = r"C:\ABSOLUTE\PATH\TO\sources_3x3.csv"
-RECIPES_CSV = r"C:\ABSOLUTE\PATH\TO\recipes_12.csv"
+SOURCES_CSV = r"C:\Users\YOUR_WINDOWS_NAME\Downloads\sources_3x3.csv"
+RECIPES_CSV = r"C:\Users\YOUR_WINDOWS_NAME\Downloads\recipes_12.csv"
 
 WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
