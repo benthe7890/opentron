@@ -4,14 +4,8 @@ Water goes in first, by P1000 with one tip. Then each source mix in turn goes
 to every tube that uses it, by P300 with a fresh tip per tube, so a tip that
 has been in a tube never goes back to a source. The tubes are not mixed: cap
 and invert them by hand.
-
-To run it: set the two CSV paths below.
-- CSVs on the robot (as in test/csv_path_test.py): import this file into the app.
-- CSVs on the Windows PC: run  python "C:\\path\\to\\9.py"  there, then import the
-  9_ready.py it writes, which has the CSVs inside. Repeat whenever a CSV changes.
 """
 import csv
-import io
 
 metadata = {
     "protocolName": "Combination test - 12 tubes from a 3x3 source matrix",
@@ -26,7 +20,8 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 # ---- What to make -----------------------------------------------------------
 
 # PLACEHOLDERS: the absolute path to each CSV. Keep the r before the quote, or
-# Python misreads the backslashes in a Windows path.
+# Python misreads the backslashes. The path is opened by whichever machine is
+# running this file, so on the OT-2 it has to be a path on the OT-2.
 #
 # sources_3x3.csv - mix,well,fill,rhodamine_stock_uL,fluorescein_stock_uL
 #   The source matrix, A1-C3 of the reservoir. Each mix is named rhodamine +
@@ -37,10 +32,6 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 #   mix. Water makes up the rest.
 SOURCES_CSV = r"C:\ABSOLUTE\PATH\TO\sources_3x3.csv"
 RECIPES_CSV = r"C:\ABSOLUTE\PATH\TO\recipes_12.csv"
-
-# The robot cannot see the PC's C: drive, so the _ready.py copy carries the
-# text of both CSVs here. Leave this line as it is.
-CSV_TEXT = {}
 
 WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
@@ -188,23 +179,15 @@ def water_trips(doses, tip):
 
 # ---- Reading and checking the tables ----------------------------------------
 
-def load(path):
-    """The text of the CSV at path on this machine."""
+def read(path):
+    """The rows of the CSV at path, as dicts."""
     try:
         # utf-8-sig drops the invisible mark Excel puts at the start of a CSV.
         with open(path, newline="", encoding="utf-8-sig") as file:
-            return file.read()
+            return list(csv.DictReader(file))
     except FileNotFoundError:
-        raise FileNotFoundError(
-            f"No CSV at {path}. On the PC: fix the path at the top of the protocol. "
-            "On the robot: run this file with python on the PC first, then import "
-            "the _ready.py file it writes.") from None
-
-
-def read(path):
-    """The rows of the CSV, as dicts: from CSV_TEXT if it is there, else from disk."""
-    text = CSV_TEXT[path] if path in CSV_TEXT else load(path)
-    return list(csv.DictReader(io.StringIO(text, newline="")))
+        raise FileNotFoundError(f"No CSV at {path}. Copy it there on this machine "
+                                "or change the path at the top of the protocol.") from None
 
 
 def read_recipes(sources, tubes, p300, p1000):
@@ -253,17 +236,3 @@ def check_sources_are_enough(sources, recipes, water, water_fill):
                              f"tip at {height} mm. Start with at least {least:.0f} uL.")
         if fill > well.max_volume:
             raise ValueError(f"{name} in {well.well_name}: {fill:g} uL will not fit.")
-
-
-# ---- On the PC: put the CSVs into a copy the robot can run -------------------
-
-if __name__ == "__main__":
-    from pathlib import Path
-
-    this = Path(__file__).resolve()
-    ready = this.with_name(this.stem + "_ready.py")
-    texts = {path: load(path) for path in (SOURCES_CSV, RECIPES_CSV)}
-    code = this.read_text(encoding="utf-8")
-    ready.write_text(code.replace("\nCSV_TEXT = {}\n", f"\nCSV_TEXT = {texts!r}\n", 1),
-                     encoding="utf-8")
-    print(f"Import this into the Opentrons app: {ready}")
