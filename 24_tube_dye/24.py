@@ -1,12 +1,7 @@
-"""Combination test: the 24-combination run, with 19 dye wells standing in for
-the 19 strains and water standing in for the buffer.
+"""24 combinations, with 19 dyes standing in for the strains and water for the buffer.
 
-Every dose is the volume from the client's own spreadsheet, so this is the real
-run with dye in place of culture. Water goes in first, by P1000 with one tip
-(a full tip per tube, then the remainders shared). Then each dummy strain in turn
-goes to every tube that uses it, by P300 with a fresh tip per tube, so a tip
-that has been in a tube never goes back to a source. The tubes are not mixed:
-cap and invert them by hand.
+Water goes in first with one P1000 tip, then each dye by P300 with a fresh tip
+per tube. The tubes are not mixed: cap and invert them by hand.
 """
 import base64
 import csv
@@ -29,33 +24,13 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # ---- What to make -----------------------------------------------------------
 
-# Fill in ROBOT_IP, the robot's IP address (in the Opentrons app: Devices > your
-# OT-2 > Robot settings > Networking), and check the two Windows paths. Keep the
-# r before each path, or Python misreads the backslashes.
-#
-# This file runs twice. When you import it, the app runs it on the PC, which
-# copies both CSVs to ROBOT_FOLDER on the OT-2. The OT-2 then runs it and reads
-# those copies. So the OT-2 must be on and connected when you import this file.
-#
-# sources_19.csv - mix,well,fill,rhodamine_stock_uL,fluorescein_stock_uL,water_uL
-#   One row per dummy strain, S01-S19, in wells A1-D1 of the reservoir. fill is
-#   the uL in the well at the start; the last three columns are what to make it
-#   up from, and they add to fill. Every well but the water-only one is pure
-#   dye: the two stocks add to fill and there is no water in it.
-#   dummy_strain_map.csv says which client strain each S number stands for;
-#   the robot never needs that file.
-# recipes_24.csv - tube,final,<one column per dummy strain>
-#   One row per tube in the tube rack: its final volume, then the uL of each
-#   dummy strain, straight from the client's spreadsheet. Water makes up the
-#   rest, as the AI buffer does in the real run.
-SOURCES_CSV = r"C:\Users\bf323\Downloads\sources_19.csv"
-RECIPES_CSV = r"C:\Users\bf323\Downloads\recipes_24.csv"
+# Importing this file in the Opentrons app copies both CSVs from the PC to the
+# OT-2, which must be on and connected. ROBOT_IP is under Robot settings > Networking.
+SOURCES_CSV = r"C:\Users\bf323\Downloads\sources_19.csv"  # what is in each source well
+RECIPES_CSV = r"C:\Users\bf323\Downloads\recipes_24.csv"  # uL of each source per tube
 ROBOT_IP = "ROBOT_IP_ADDRESS"
-ROBOT_FOLDER = "/var/lib/jupyter/notebooks"  # where the OT-2 saves uploads
-
-# After changing a CSV, add 1 here and import this file again. Importing uploads
-# the new CSV; the new number makes the OT-2 redo its check, not reuse the last.
-CSV_VERSION = 1
+ROBOT_FOLDER = "/var/lib/jupyter/notebooks"
+CSV_VERSION = 1  # add 1 after changing a CSV, then import again
 
 WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
@@ -63,51 +38,44 @@ WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 # ---- Deck -------------------------------------------------------------------
 
 TUBES = ("opentrons_24_tuberack_eppendorf_2ml_safelock_snapcap", 2)
-# The reservoir takes slot 3 so the tubes do not: the left-mount P1000 cannot
-# reach the far-right column of slot 3.
-RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)
+RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)  # P1000 cannot reach all of slot 3
 WATER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
 TIPS = ("opentrons_96_tiprack_300ul", 1)
 WATER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
-PIPETTE = ("p300_single_gen2", "right")        # source mixes
+PIPETTE = ("p300_single_gen2", "right")        # dyes
 WATER_PIPETTE = ("p1000_single_gen2", "left")  # water
 
 
 # ---- How to move ------------------------------------------------------------
 
-WATER_RATES = (200, 250)  # aspirate, dispense in uL/s; the P1000 GEN2
-                         # default is 274, and this is only water
-MIX_RATES = (15, 10)     # slow: this is where a 20 uL dose gets its accuracy
-STIR_FLOW = 60           # stirring is below the surface, so it can be brisk
-BLOW_OUT = 20            # uL/s
+# Flow rates in uL/s; pairs are (aspirate, dispense).
+WATER_RATES = (200, 250)
+MIX_RATES = (15, 10)     # slow, for accurate small doses
+STIR_FLOW = 60
+BLOW_OUT = 20
 
-TRAVEL_SPEED = 400       # mm/s
-WITHDRAW_SPEED = 10      # mm/s, rising out of the liquid
-TOUCH_SPEED = 50         # mm/s
+# Speeds in mm/s.
+TRAVEL_SPEED = 400
+WITHDRAW_SPEED = 10      # rising out of the liquid
+TOUCH_SPEED = 50
 
-DRAW_HEIGHT = 2          # mm above a source well's floor
-DISPENSE_HEIGHT = 2      # mm above a tube's floor, for the mixes
-WATER_DRAW_HEIGHT = 10   # mm above B4's floor; keep it below the water surface
+# Heights in mm above the floor of the well or tube.
+DRAW_HEIGHT = 2
+DISPENSE_HEIGHT = 2
+WATER_DRAW_HEIGHT = 5    # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
-EXIT_DEPTH = 2           # mm below the rim, where the tip blows out and touches
+EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
+
 PAUSE_SECONDS = 1
-
-# One P1000 trip can fill several tubes. It draws this much extra so the last
-# tube still gets its full dose, and returns the extra to B4.
-WATER_BUFFER = 50
-
-# Stir a source mix (times, uL) before its first draw, then again every
-# RESTIR_EVERY tubes. STOCK_MIX = (0, ...) skips stirring; RESTIR_EVERY = 0
-# stirs only on the first draw. The TUBES are never stirred: cap and invert
-# them by hand, which mixes better and keeps the tip out of the mixture.
-STOCK_MIX = (3, 100)
-RESTIR_EVERY = 8
+WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
+STOCK_MIX = (3, 100)     # stir a source: times, uL (0 times = never)
+RESTIR_EVERY = 8         # stir again after this many tubes (0 = only once)
 
 
 # ---- Protocol ---------------------------------------------------------------
 
 def run(protocol):
-    if os.name == "nt":  # Windows, so this is the app on the PC, not the OT-2
+    if os.name == "nt":  # on the PC, not the OT-2
         upload(SOURCES_CSV)
         upload(RECIPES_CSV)
     protocol.comment(f"CSV version {CSV_VERSION}")
@@ -118,6 +86,7 @@ def run(protocol):
     p300 = protocol.load_instrument(*PIPETTE, tip_racks=[protocol.load_labware(*TIPS)])
     p1000 = protocol.load_instrument(*WATER_PIPETTE,
                                      tip_racks=[protocol.load_labware(*WATER_TIPS)])
+
     def set_rates(pipette, aspirate, dispense):
         pipette.flow_rate.aspirate = aspirate
         pipette.flow_rate.dispense = dispense
@@ -140,11 +109,9 @@ def run(protocol):
         protocol.delay(seconds=PAUSE_SECONDS)
 
     def leave(pipette, well, blow_out=False, wipe=True):
-        """Rise slowly to just below the rim, blow out if asked, touch tip.
+        """Rise to just below the rim, blow out if asked, then touch tip.
 
-        wipe=False is for the water phase only: that tip holds water and
-        nothing else, so a drop on a rim cannot carry dye anywhere, and the
-        slow rise out of a 113 mm Falcon is the slowest movement in the run.
+        Water skips the slow rise and the touch: its tip never meets dye.
         """
         exit_point = well.top(-EXIT_DEPTH)
         pipette.move_to(exit_point, force_direct=True,
@@ -165,9 +132,7 @@ def run(protocol):
         pause()
         leave(pipette, tube, blow_out, wipe)
 
-    # Water first, while the tubes are empty, so its one tip never touches dye.
-    # A trip for one tube blows out in it; a shared trip returns its extra to B4.
-    # Nothing is wiped here: see leave().
+    # Water first, while the tubes are empty, so one tip is enough.
     doses = [(tubes[tube], recipe["water"]) for tube, recipe in recipes.items()
              if "water" in recipe]
     p1000.pick_up_tip()
@@ -182,42 +147,32 @@ def run(protocol):
             p1000.blow_out(water.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then one dummy strain at a time, a fresh tip for every tube. All of a
-    # well's draws happen together, so stirring it once at the start is enough.
+    # Then one dye at a time, with a fresh tip for every tube.
     for mix, (well, _) in sources.items():
-        done = 0  # tubes already filled from this mix
-        for tube, recipe in recipes.items():
-            if mix in recipe:
-                p300.pick_up_tip()
-                if STOCK_MIX[0] and (done == 0 or
-                                     (RESTIR_EVERY > 0 and done % RESTIR_EVERY == 0)):
-                    set_rates(p300, STIR_FLOW, STIR_FLOW)
-                    p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
-                    set_rates(p300, *MIX_RATES)
-                draw(p300, well, recipe[mix], DRAW_HEIGHT)
-                give(p300, tubes[tube], recipe[mix], DISPENSE_HEIGHT, blow_out=True)
-                p300.drop_tip()
-                done += 1
+        doses = [(tubes[tube], recipe[mix]) for tube, recipe in recipes.items()
+                 if mix in recipe]
+        for done, (tube, uL) in enumerate(doses):
+            p300.pick_up_tip()
+            if STOCK_MIX[0] and (done % RESTIR_EVERY == 0 if RESTIR_EVERY else done == 0):
+                set_rates(p300, STIR_FLOW, STIR_FLOW)
+                p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
+                set_rates(p300, *MIX_RATES)
+            draw(p300, well, uL, DRAW_HEIGHT)
+            give(p300, tube, uL, DISPENSE_HEIGHT, blow_out=True)
+            p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
                      "5-6 times before reading it.")
 
 
 def water_trips(doses, tip, buffer, smallest):
-    """Plan the water trips: full tips first, then the remainders shared.
-
-    Each tube first gets as many full tips as fit in its dose, one tube per
-    trip. The leftovers are then packed, in tube order, into shared trips that
-    leave room for the buffer. For 24 tubes of 1380 uL: 24 trips of 1000 uL,
-    then 380 + 380 per trip, so 36 trips in all.
-    """
+    """Full tips first, one tube per trip; then the remainders, shared between tubes."""
     remainders = []
     for tube, volume in doses:
         full, rest = divmod(volume, tip)
         fills = [tip] * int(full)
         if 0 < rest < smallest and fills:
-            # Too little left to pipette, so the last full tip gives some up.
-            fills[-1] -= smallest - rest
+            fills[-1] -= smallest - rest  # too little left to pipette alone
             rest = smallest
         for fill in fills:
             yield [(tube, fill)]
@@ -238,10 +193,7 @@ def water_trips(doses, tip, buffer, smallest):
 # ---- Reading and checking the tables ----------------------------------------
 
 def upload(path):
-    """Copy the CSV at path on the PC to ROBOT_FOLDER, and check it arrived.
-
-    Any failure stops the import, so the OT-2 is not left with an old CSV unnoticed.
-    """
+    """Copy a CSV from the PC to the OT-2 and check it arrived."""
     try:
         with open(path, "rb") as file:
             data = file.read()
@@ -249,7 +201,7 @@ def upload(path):
         raise FileNotFoundError(f"No CSV at {path} on this PC. Change the path at "
                                 "the top of the protocol.") from None
 
-    # Port 48888 is the OT-2's own file service; it needs no password.
+    # The OT-2's built-in file service, on port 48888.
     url = "/api/contents/" + quote(ntpath.basename(path))
     body = json.dumps({"type": "file", "format": "base64",
                        "content": base64.b64encode(data).decode()})
@@ -277,12 +229,11 @@ def upload(path):
 
 
 def read(path):
-    """The rows of the CSV, as dicts: from path on the PC, or its copy on the OT-2."""
+    """The rows of a CSV, as dicts."""
     if os.name != "nt":
         path = f"{ROBOT_FOLDER}/{ntpath.basename(path)}"
     try:
-        # utf-8-sig drops the invisible mark Excel puts at the start of a CSV.
-        with open(path, newline="", encoding="utf-8-sig") as file:
+        with open(path, newline="", encoding="utf-8-sig") as file:  # -sig: Excel
             return list(csv.DictReader(file))
     except FileNotFoundError:
         raise FileNotFoundError(f"No CSV at {path}. Import this protocol in the Opentrons app "
@@ -319,15 +270,13 @@ def read_recipes(sources, tubes, p300, p1000):
 
 
 def check_sources_are_enough(sources, recipes, water, water_fill):
-    """Enough in every source, and still enough to cover the tip at the last draw."""
+    """Every source must still cover the tip at its last draw."""
     stir = STOCK_MIX[1] if STOCK_MIX[0] else 0
     jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()), DRAW_HEIGHT, stir)
             for mix, (well, fill) in sources.items()]
     jobs.append(("water", water, water_fill,
                  sum(r.get("water", 0) for r in recipes.values()), WATER_DRAW_HEIGHT, 0))
     for name, well, fill, needed, height, stir in jobs:
-        # A well that holds just enough still runs dry: the tip draws at a fixed
-        # height, so liquid must stand above it on the LAST draw, stir included.
         area = well.length * well.width if well.diameter is None else 3.142 * (well.diameter / 2) ** 2
         least = needed + stir + (height + 0.5) * area
         if fill < least:
