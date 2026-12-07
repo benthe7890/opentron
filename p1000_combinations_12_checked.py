@@ -205,9 +205,7 @@ def read_recipes(sources, tubes, p300, p1000):
         water = final - sum(mixes.values())
         recipes[tube] = {"water": water, **mixes} if water > 0 else mixes
 
-        if water < 0:
-            raise ValueError(f"{tube}: the mixes add up to more than {final:g} uL.")
-        if 0 < water and not p1000.min_volume <= water <= p1000.max_volume - WATER_BUFFER:
+        if water and not p1000.min_volume <= water <= p1000.max_volume - WATER_BUFFER:
             raise ValueError(f"{tube}: {water:g} uL of water is outside "
                              f"{p1000.min_volume}-{p1000.max_volume - WATER_BUFFER} uL.")
         for mix, uL in mixes.items():
