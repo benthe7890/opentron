@@ -5,7 +5,13 @@ to every tube that uses it, by P300 with a fresh tip per tube, so a tip that
 has been in a tube never goes back to a source. The tubes are not mixed: cap
 and invert them by hand.
 """
+import base64
 import csv
+import http.client
+import json
+import ntpath
+import os
+from urllib.parse import quote
 
 metadata = {
     "protocolName": "Combination test - 12 tubes from a 3x3 source matrix",
@@ -19,9 +25,13 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # ---- What to make -----------------------------------------------------------
 
-# PLACEHOLDERS: the absolute path to each CSV. Keep the r before the quote, or
-# Python misreads the backslashes. The path is opened by whichever machine is
-# running this file, so on the OT-2 it has to be a path on the OT-2.
+# PLACEHOLDERS: fill in the two Windows paths and the robot's IP address (in the
+# Opentrons app: Devices > your OT-2 > Robot settings > Networking). Keep the r
+# before each path, or Python misreads the backslashes.
+#
+# This file runs twice. When you import it, the app runs it on the PC, which
+# copies both CSVs to ROBOT_FOLDER on the OT-2. The OT-2 then runs it and reads
+# those copies. So the OT-2 must be on and connected when you import this file.
 #
 # sources_3x3.csv - mix,well,fill,rhodamine_stock_uL,fluorescein_stock_uL
 #   The source matrix, A1-C3 of the reservoir. Each mix is named rhodamine +
@@ -32,6 +42,12 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 #   mix. Water makes up the rest.
 SOURCES_CSV = r"C:\Users\YOUR_WINDOWS_NAME\Downloads\sources_3x3.csv"
 RECIPES_CSV = r"C:\Users\YOUR_WINDOWS_NAME\Downloads\recipes_12.csv"
+ROBOT_IP = "ROBOT_IP_ADDRESS"
+ROBOT_FOLDER = "/var/lib/jupyter/notebooks"  # where the OT-2 saves uploads
+
+# After changing a CSV, add 1 here and import this file again. Importing uploads
+# the new CSV; the new number makes the OT-2 redo its check, not reuse the last.
+CSV_VERSION = 1
 
 WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
@@ -82,6 +98,11 @@ RESTIR_EVERY = 8
 # ---- Protocol ---------------------------------------------------------------
 
 def run(protocol):
+    if os.name == "nt":  # Windows, so this is the app on the PC, not the OT-2
+        upload(SOURCES_CSV)
+        upload(RECIPES_CSV)
+    protocol.comment(f"CSV version {CSV_VERSION}")
+
     tubes = protocol.load_labware(*TUBES)
     reservoir = protocol.load_labware(*RESERVOIR)
     water = protocol.load_labware(*WATER_RACK)[WATER[0]]
@@ -179,15 +200,56 @@ def water_trips(doses, tip):
 
 # ---- Reading and checking the tables ----------------------------------------
 
+def upload(path):
+    """Copy the CSV at path on the PC to ROBOT_FOLDER, and check it arrived.
+
+    Any failure stops the import, so the OT-2 is not left with an old CSV unnoticed.
+    """
+    try:
+        with open(path, "rb") as file:
+            data = file.read()
+    except FileNotFoundError:
+        raise FileNotFoundError(f"No CSV at {path} on this PC. Change the path at "
+                                "the top of the protocol.") from None
+
+    # Port 48888 is the OT-2's own file service; it needs no password.
+    url = "/api/contents/" + quote(ntpath.basename(path))
+    body = json.dumps({"type": "file", "format": "base64",
+                       "content": base64.b64encode(data).decode()})
+
+    def ask(method, url, body=None):
+        robot = http.client.HTTPConnection(ROBOT_IP, 48888, timeout=10)
+        try:
+            robot.request(method, url, body, {"Content-Type": "application/json"})
+            reply = robot.getresponse()
+            text = reply.read()
+        except (OSError, http.client.HTTPException) as error:
+            raise RuntimeError(f"Could not upload {path} to the OT-2 at {ROBOT_IP}: {error}. "
+                               "Check it is on and ROBOT_IP is right.") from None
+        finally:
+            robot.close()
+        if reply.status not in (200, 201):
+            raise RuntimeError(f"The OT-2 at {ROBOT_IP} refused {path}: "
+                               f"{reply.status} {reply.reason}.")
+        return json.loads(text)
+
+    ask("PUT", url, body)
+    saved = ask("GET", url + "?type=file&format=base64")["content"]
+    if base64.b64decode(saved) != data:
+        raise RuntimeError(f"The copy of {path} on the OT-2 does not match. Import again.")
+
+
 def read(path):
-    """The rows of the CSV at path, as dicts."""
+    """The rows of the CSV, as dicts: from path on the PC, or its copy on the OT-2."""
+    if os.name != "nt":
+        path = f"{ROBOT_FOLDER}/{ntpath.basename(path)}"
     try:
         # utf-8-sig drops the invisible mark Excel puts at the start of a CSV.
         with open(path, newline="", encoding="utf-8-sig") as file:
             return list(csv.DictReader(file))
     except FileNotFoundError:
-        raise FileNotFoundError(f"No CSV at {path}. Copy it there on this machine "
-                                "or change the path at the top of the protocol.") from None
+        raise FileNotFoundError(f"No CSV at {path}. Import this protocol in the Opentrons app "
+                                "on the PC, with the OT-2 connected, to upload it.") from None
 
 
 def read_recipes(sources, tubes, p300, p1000):
