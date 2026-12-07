@@ -87,7 +87,7 @@ TOUCH_SPEED = 50         # mm/s
 
 DRAW_HEIGHT = 2          # mm above a source well's floor
 DISPENSE_HEIGHT = 2      # mm above a tube's floor, for the mixes
-WATER_DRAW_HEIGHT = 5    # mm above B4's floor; keep it below the water surface
+WATER_DRAW_HEIGHT = 30    # mm above B4's floor; keep it below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, where the tip blows out and touches
 PAUSE_SECONDS = 1
