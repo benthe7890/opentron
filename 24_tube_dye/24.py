@@ -1,7 +1,8 @@
 """24 combinations, with 19 dyes standing in for the strains and water for the buffer.
 
-Water goes in first with one P1000 tip, then each dye by P300 with a fresh tip
-per tube. The tubes are not mixed: cap and invert them by hand.
+Water goes in first with one P1000 tip. Then each dye goes in by P300, one tip
+filling several tubes from rim height so that it never touches what is in them.
+The tubes are not mixed: cap and invert them by hand.
 """
 import base64
 import csv
@@ -15,7 +16,7 @@ metadata = {
     "protocolName": "24 combinations - 19 dummy strains, client volumes",
     "description": "Fills tubes A1-D6 to 1500 uL: 3 or 4 dummy strains of "
                    "24-44 uL each, topped with 1357-1416 uL of water in 36 "
-                   "trips. 91 P300 tips, 1 P1000 tip, about 2 h 50. Expected "
+                   "trips. 23 P300 tips, 1 P1000 tip. Expected "
                    "485/520 and 570/633 readings are in "
                    "expected_readings_24_pure.csv.",
 }
@@ -50,7 +51,7 @@ WATER_PIPETTE = ("p1000_single_gen2", "left")  # water
 
 # Flow rates in uL/s; pairs are (aspirate, dispense).
 WATER_RATES = (400, 500)
-MIX_RATES = (150, 150)     # slow, for accurate small doses
+MIX_RATES = (150, 300)     # slow draw for accuracy, fast push so no drop hangs
 STIR_FLOW = 60
 BLOW_OUT = 100
 
@@ -61,15 +62,17 @@ TOUCH_SPEED = 100
 
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
-DISPENSE_HEIGHT = 4
 WATER_DRAW_HEIGHT = 10   # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
+                         # (dyes are dispensed level with the tube's rim)
 
 PAUSE_SECONDS = 0.01
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
-STOCK_MIX = (3, 200)     # stir a source: times, uL (0 times = never)
-RESTIR_EVERY = 8         # stir again after this many tubes (0 = only once)
+DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then binned with it
+DYE_AIR_GAP = 10         # uL of air drawn after the dye and after each tube, against
+                         # drips; leaves 250 of the 300 uL tip to share between tubes
+STOCK_MIX = (3, 200)     # stir a source before each draw: times, uL (0 times = never)
 
 
 # ---- Protocol ---------------------------------------------------------------
@@ -100,7 +103,12 @@ def run(protocol):
     sources = {row["mix"]: (reservoir[row["well"]], float(row["fill"]))
                for row in read(SOURCES_CSV)}
     recipes = read_recipes(sources, tubes, p300, p1000)
-    check_sources_are_enough(sources, recipes, water, WATER[1])
+    dye_trips = {mix: list(trips([(tubes[tube], recipe[mix])
+                                  for tube, recipe in recipes.items() if mix in recipe],
+                                 p300.max_volume - DYE_AIR_GAP, DYE_BUFFER,
+                                 p300.min_volume))
+                 for mix in sources}
+    check_sources_are_enough(sources, recipes, dye_trips, water, WATER[1])
     for tube, recipe in recipes.items():
         protocol.comment(f"{tube}: " + ", ".join(f"{uL:g} uL {liquid}"
                                                  for liquid, uL in recipe.items()))
@@ -127,45 +135,49 @@ def run(protocol):
         pause()
         leave(pipette, well, wipe=wipe)
 
-    def give(pipette, tube, volume, height, blow_out, wipe=True):
+    def give(pipette, tube, volume, height, blow_out):
         pipette.dispense(volume, tube.bottom(height), push_out=0)
         pause()
-        leave(pipette, tube, blow_out, wipe)
+        leave(pipette, tube, blow_out, wipe=False)
 
     # Water first, while the tubes are empty, so one tip is enough.
     doses = [(tubes[tube], recipe["water"]) for tube, recipe in recipes.items()
              if "water" in recipe]
     p1000.pick_up_tip()
-    for trip in water_trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
+    for trip in trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
         shared = len(trip) > 1
-        draw(p1000, water, sum(uL for _, uL in trip) + WATER_BUFFER * shared,
-             WATER_DRAW_HEIGHT, wipe=False)
+        draw(p1000, water, drawn(trip, WATER_BUFFER), WATER_DRAW_HEIGHT, wipe=False)
         for tube, uL in trip:
-            give(p1000, tube, uL, WATER_DISPENSE_HEIGHT, blow_out=not shared,
-                 wipe=False)
+            give(p1000, tube, uL, WATER_DISPENSE_HEIGHT, blow_out=not shared)
         if shared:
             p1000.blow_out(water.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then one dye at a time, with a fresh tip for every tube.
+    # Then one dye at a time, with a fresh tip for every draw. The tip stays level
+    # with the rim, clear of the liquid and the walls.
     for mix, (well, _) in sources.items():
-        doses = [(tubes[tube], recipe[mix]) for tube, recipe in recipes.items()
-                 if mix in recipe]
-        for done, (tube, uL) in enumerate(doses):
+        for trip in dye_trips[mix]:
             p300.pick_up_tip()
-            if STOCK_MIX[0] and (done % RESTIR_EVERY == 0 if RESTIR_EVERY else done == 0):
+            if STOCK_MIX[0]:
                 set_rates(p300, STIR_FLOW, STIR_FLOW)
                 p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
                 set_rates(p300, *MIX_RATES)
-            draw(p300, well, uL, DRAW_HEIGHT)
-            give(p300, tube, uL, DISPENSE_HEIGHT, blow_out=True)
+            draw(p300, well, drawn(trip, DYE_BUFFER), DRAW_HEIGHT)
+            p300.aspirate(DYE_AIR_GAP, well.top())
+            for tube, uL in trip:
+                p300.dispense(DYE_AIR_GAP + uL, tube.top(), push_out=0)  # air, then dye
+                pause()
+                if len(trip) > 1:
+                    p300.aspirate(DYE_AIR_GAP, tube.top())
+                else:  # no buffer in the tip, so empty it fully
+                    p300.blow_out(tube.top())
             p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
                      "5-6 times before reading it.")
 
 
-def water_trips(doses, tip, buffer, smallest):
+def trips(doses, tip, buffer, smallest):
     """Full tips first, one tube per trip; then the remainders, shared between tubes."""
     remainders = []
     for tube, volume in doses:
@@ -188,6 +200,11 @@ def water_trips(doses, tip, buffer, smallest):
         load += volume
     if trip:
         yield trip
+
+
+def drawn(trip, buffer):
+    """uL to draw for a trip: a shared one carries the buffer as well."""
+    return sum(uL for _, uL in trip) + (buffer if len(trip) > 1 else 0)
 
 
 # ---- Reading and checking the tables ----------------------------------------
@@ -269,10 +286,11 @@ def read_recipes(sources, tubes, p300, p1000):
     return recipes
 
 
-def check_sources_are_enough(sources, recipes, water, water_fill):
+def check_sources_are_enough(sources, recipes, dye_trips, water, water_fill):
     """Every source must still cover the tip at its last draw."""
     stir = STOCK_MIX[1] if STOCK_MIX[0] else 0
-    jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()), DRAW_HEIGHT, stir)
+    jobs = [(mix, well, fill, sum(drawn(trip, DYE_BUFFER) for trip in dye_trips[mix]),
+             DRAW_HEIGHT, stir)
             for mix, (well, fill) in sources.items()]
     jobs.append(("water", water, water_fill,
                  sum(r.get("water", 0) for r in recipes.values()), WATER_DRAW_HEIGHT, 0))
