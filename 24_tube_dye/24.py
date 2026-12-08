@@ -26,7 +26,7 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # Importing this file in the Opentrons app copies both CSVs from the PC to the
 # OT-2, which must be on and connected. ROBOT_IP is under Robot settings > Networking.
-SOURCES_CSV = r"C:\Users\bf323\Downloads\sources_19.csv"  # what is in each source well
+SOURCES_CSV = r"C:\Users\bf323\Downloads\source_new.csv"  # what is in each source well
 RECIPES_CSV = r"C:\Users\bf323\Downloads\recipes_24.csv"  # uL of each source per tube
 ROBOT_IP = "ROBOT_IP_ADDRESS"
 ROBOT_FOLDER = "/var/lib/jupyter/notebooks"
@@ -55,7 +55,7 @@ STIR_FLOW = 60
 BLOW_OUT = 100
 
 # Speeds in mm/s.
-TRAVEL_SPEED = 600
+TRAVEL_SPEED = 700
 WITHDRAW_SPEED = 150      # rising out of the liquid
 TOUCH_SPEED = 100
 
