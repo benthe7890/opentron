@@ -70,6 +70,8 @@ EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 PAUSE_SECONDS = 0.5
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
 DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then returned
+DYE_PUSH_BACK = 20       # uL of that buffer returned before the first tube, because the
+                         # first dispense is the least accurate; keep below DYE_BUFFER
 DYE_AIR_GAP = 10         # uL of air drawn after the dye and after each tube, against
                          # drips; leaves 250 of the 300 uL tip to share between tubes
 STOCK_MIX = (3, 200)     # stir a source before each draw: times, uL (0 times = never)
@@ -162,17 +164,20 @@ def run(protocol):
                 set_rates(p300, STIR_FLOW, STIR_FLOW)
                 p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
                 set_rates(p300, *MIX_RATES)
+            shared = len(trip) > 1
             draw(p300, well, drawn(trip, DYE_BUFFER), DRAW_HEIGHT)
             p300.aspirate(DYE_AIR_GAP, well.top())
-            for tube, uL in trip:
-                spot = tube.bottom(DISPENSE_HEIGHT)
+            doses = [(tube.bottom(DISPENSE_HEIGHT), uL) for tube, uL in trip]
+            if shared:
+                doses.insert(0, (well.top(), DYE_PUSH_BACK))
+            for spot, uL in doses:
                 p300.dispense(DYE_AIR_GAP + uL, spot, push_out=0)  # air, then dye
                 pause()
-                if len(trip) > 1:
+                if shared:
                     p300.aspirate(DYE_AIR_GAP, spot)
                 else:  # no buffer in the tip, so empty it fully
                     p300.blow_out(spot)
-            if len(trip) > 1:  # the buffer goes back to its own well
+            if shared:  # the rest of the buffer goes back to its own well
                 p300.blow_out(well.top(-EXIT_DEPTH))
             p300.drop_tip()
 
