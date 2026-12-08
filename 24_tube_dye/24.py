@@ -62,10 +62,10 @@ TOUCH_SPEED = 100
 
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
+DISPENSE_HEIGHT = 39.1   # dyes: 39.1 is the tube's rim; must stay above the liquid
 WATER_DRAW_HEIGHT = 10   # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
-                         # (dyes are dispensed level with the tube's rim)
 
 PAUSE_SECONDS = 0.01
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
@@ -153,8 +153,8 @@ def run(protocol):
             p1000.blow_out(water.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then one dye at a time, with a fresh tip for every draw. The tip stays level
-    # with the rim, clear of the liquid and the walls.
+    # Then one dye at a time, with a fresh tip for every draw. DISPENSE_HEIGHT
+    # keeps the tip clear of the liquid, so it can go from tube to tube.
     for mix, (well, _) in sources.items():
         for trip in dye_trips[mix]:
             p300.pick_up_tip()
@@ -165,12 +165,13 @@ def run(protocol):
             draw(p300, well, drawn(trip, DYE_BUFFER), DRAW_HEIGHT)
             p300.aspirate(DYE_AIR_GAP, well.top())
             for tube, uL in trip:
-                p300.dispense(DYE_AIR_GAP + uL, tube.top(), push_out=0)  # air, then dye
+                spot = tube.bottom(DISPENSE_HEIGHT)
+                p300.dispense(DYE_AIR_GAP + uL, spot, push_out=0)  # air, then dye
                 pause()
                 if len(trip) > 1:
-                    p300.aspirate(DYE_AIR_GAP, tube.top())
+                    p300.aspirate(DYE_AIR_GAP, spot)
                 else:  # no buffer in the tip, so empty it fully
-                    p300.blow_out(tube.top())
+                    p300.blow_out(spot)
             p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
