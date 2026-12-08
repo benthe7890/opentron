@@ -67,7 +67,7 @@ WATER_DRAW_HEIGHT = 10   # must stay below the water surface
 WATER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
-PAUSE_SECONDS = 0.01
+PAUSE_SECONDS = 0.5
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
 DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then returned
 DYE_AIR_GAP = 10         # uL of air drawn after the dye and after each tube, against
