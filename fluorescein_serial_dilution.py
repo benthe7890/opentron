@@ -21,24 +21,24 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # Liquid volumes and flow rates are per channel.
 TRANSFER_UL = 100
-MIX_REPS = 5
-MIX_UL = 80
-ASPIRATE_UL_PER_S = 50
-DISPENSE_UL_PER_S = 50
+MIX_REPS = 4
+MIX_UL = 180
+ASPIRATE_UL_PER_S = 100
+DISPENSE_UL_PER_S = 100
 SETTLE_SECONDS = 1
 
 # Heights relative to the feature named here. Check with the actual labware.
 SOURCE_ABOVE_BOTTOM_MM = 1
 PLATE_ASPIRATE_ABOVE_BOTTOM_MM = 1
-PLATE_DISPENSE_ABOVE_BOTTOM_MM = 2
-PLATE_BLOW_OUT_BELOW_TOP_MM = 2
-WASTE_DISPENSE_BELOW_TOP_MM = 2
+PLATE_DISPENSE_ABOVE_BOTTOM_MM = 1
+PLATE_BLOW_OUT_BELOW_TOP_MM = 1
+WASTE_DISPENSE_BELOW_TOP_MM = 1
 
 
 def run(protocol: protocol_api.ProtocolContext):
     # Simulation deck. Use the lab's matching definitions and approved slots.
     tips = protocol.load_labware("opentrons_96_tiprack_300ul", 1)
-    plate = protocol.load_labware("4ti0136_96_wellplate_2200ul", 3)
+    plate = protocol.load_labware("costar_96_wellplate_360ul", 3)
     reservoir = protocol.load_labware("4ti0131_12_reservoir_21000ul", 2)
     p300 = protocol.load_instrument("p300_multi_gen2", "left", tip_racks=[tips])
     p300.flow_rate.aspirate = ASPIRATE_UL_PER_S
