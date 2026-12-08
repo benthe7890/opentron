@@ -69,7 +69,7 @@ EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
 PAUSE_SECONDS = 0.01
 WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
-DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then binned with it
+DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then returned
 DYE_AIR_GAP = 10         # uL of air drawn after the dye and after each tube, against
                          # drips; leaves 250 of the 300 uL tip to share between tubes
 STOCK_MIX = (3, 200)     # stir a source before each draw: times, uL (0 times = never)
@@ -108,7 +108,7 @@ def run(protocol):
                                  p300.max_volume - DYE_AIR_GAP, DYE_BUFFER,
                                  p300.min_volume))
                  for mix in sources}
-    check_sources_are_enough(sources, recipes, dye_trips, water, WATER[1])
+    check_sources_are_enough(sources, recipes, water, WATER[1])
     for tube, recipe in recipes.items():
         protocol.comment(f"{tube}: " + ", ".join(f"{uL:g} uL {liquid}"
                                                  for liquid, uL in recipe.items()))
@@ -172,6 +172,8 @@ def run(protocol):
                     p300.aspirate(DYE_AIR_GAP, spot)
                 else:  # no buffer in the tip, so empty it fully
                     p300.blow_out(spot)
+            if len(trip) > 1:  # the buffer goes back to its own well
+                p300.blow_out(well.top(-EXIT_DEPTH))
             p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
@@ -287,10 +289,10 @@ def read_recipes(sources, tubes, p300, p1000):
     return recipes
 
 
-def check_sources_are_enough(sources, recipes, dye_trips, water, water_fill):
+def check_sources_are_enough(sources, recipes, water, water_fill):
     """Every source must still cover the tip at its last draw."""
     stir = STOCK_MIX[1] if STOCK_MIX[0] else 0
-    jobs = [(mix, well, fill, sum(drawn(trip, DYE_BUFFER) for trip in dye_trips[mix]),
+    jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()) + DYE_BUFFER,
              DRAW_HEIGHT, stir)
             for mix, (well, fill) in sources.items()]
     jobs.append(("water", water, water_fill,
