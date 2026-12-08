@@ -1,7 +1,7 @@
 """24 combinations, with 19 dyes standing in for the strains and water for the buffer.
 
 Water goes in first with one P1000 tip. Then each dye goes in by P300, one tip
-filling several tubes from rim height so that it never touches what is in them.
+per dye, from rim height so that it never touches what is in the tubes.
 The tubes are not mixed: cap and invert them by hand.
 """
 import base64
@@ -16,7 +16,7 @@ metadata = {
     "protocolName": "24 combinations - 19 dummy strains, client volumes",
     "description": "Fills tubes A1-D6 to 1500 uL: 3 or 4 dummy strains of "
                    "24-44 uL each, topped with 1357-1416 uL of water in 36 "
-                   "trips. 23 P300 tips, 1 P1000 tip. Expected "
+                   "trips. 19 P300 tips, 1 P1000 tip. Expected "
                    "485/520 and 570/633 readings are in "
                    "expected_readings_24_pure.csv.",
 }
@@ -155,11 +155,13 @@ def run(protocol):
             p1000.blow_out(water.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then one dye at a time, with a fresh tip for every draw. DISPENSE_HEIGHT
-    # keeps the tip clear of the liquid, so it can go from tube to tube.
+    # Then one dye at a time, with one tip per dye. DISPENSE_HEIGHT keeps the
+    # tip clear of the liquid, so it can go from tube to tube and back for more.
     for mix, (well, _) in sources.items():
+        if not dye_trips[mix]:
+            continue
+        p300.pick_up_tip()
         for trip in dye_trips[mix]:
-            p300.pick_up_tip()
             if STOCK_MIX[0]:
                 set_rates(p300, STIR_FLOW, STIR_FLOW)
                 p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
@@ -179,7 +181,7 @@ def run(protocol):
                     p300.blow_out(spot)
             if shared:  # the rest of the buffer goes back to its own well
                 p300.blow_out(well.top(-EXIT_DEPTH))
-            p300.drop_tip()
+        p300.drop_tip()
 
     protocol.comment("Done. The tubes are NOT mixed. Cap each one and invert it "
                      "5-6 times before reading it.")
