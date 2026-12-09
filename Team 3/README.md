@@ -68,7 +68,7 @@ Templates and a guide are in
 
 - **P300 Single-Channel GEN2 on the right**
 - **P1000 Single-Channel GEN2 on the left**
-- 1.5 or 2 ml destination tubes can be used interchangeably 
+- 2 ml and 1.5 ml destinations tube can both be used. However, in 1,500 µL recipes liquid reached 1.5 ml tube brim as pipette tip displaces the liquid.
 
 | Slot | Labware | JSON Name |
 | --- | --- | --- |
@@ -83,27 +83,12 @@ Templates and a guide are in
 <img width="2220" height="2407" alt="image" src="https://github.com/user-attachments/assets/5da2d0cf-94f6-453e-96d6-e96742f9a287" />
 Figure 1. Example labware setup. Deck as you face the robot.
 
-
-
-###Source fills
-
-**[corrected] The 2000 µL source fills need a decision before a run with cultures.** The
-client states the stocks arrive at **1 mL**. The sufficiency check demands
-`needed + stir + (draw height + 0.5) × well area`, and the Ritter plate's wells are
-16 × 16 mm, so in slot 3 it works out at roughly **1.5 mL per stock** whatever the recipe
-says — a 1 mL fill is refused for the busiest stocks. A narrower source vessel is the lever,
-not more liquid: in a 24-position 1.5 mL Eppendorf rack the same run passes at about 1 mL.
-Either raise the fills in the Ritter plate, or change the source labware.
-
-### Destination tubes
-
-2 mL Safe-Lock, not 1.5 mL. At 1500 µL a 1.5 mL tube is full to the rim by definition, and
-inserting a tip makes it overflow; in a 2 mL tube the same volume stands about 29 mm with
-roughly 9 mm of clearance. Same rack, same well names, same slot.
+### Source fills
+1000 µL fill will be refused by the "stock-sufficiency check", because Ritter plate's geometry sets a minimum usable fill of 1.5 mL per stock.
 
 ---
 
-## 5. What you do: setup and run
+## 4. What you do: setup and run
 
 1. **Produce your two CSVs.** The recommended route is to hand an AI assistant three
    things — wherever the per-stock transfer volumes were calculated, whatever file holds
@@ -235,5 +220,3 @@ Other limits worth knowing before a run:
 | `run_24_1h31_results/` | fluorescence data and per-destination accuracy from the 7 December run of an earlier build | no — validation record |
 | `quick_check_24/speedup/24_fast_sim.log` | simulation log of an earlier build, showing the printed plan and the full command stream | no — validation record |
 
-No simulation log or hardware record exists for this build; see the status note in
-[§2](#2-overview).
