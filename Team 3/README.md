@@ -42,7 +42,7 @@ The worked example throughout this document, and the source of every real number
 
 ---
 
-## 3. What you change
+## 2. What you change
 
 Five settings, all in the first block of the script. Nothing below that block needs editing
 to change the experiment.
@@ -55,32 +55,11 @@ to change the experiment.
 | `CSV_VERSION` | input revision marker | `1` | increment after CSV edits, then re-import |
 | `WATER` | diluent well and how much is actually in it, in µL | `("B4", 40000)` | well or loaded volume changes|
 
-**The experiment itself is not in the code.** Which stocks exist, where they sit, which
-combination gets which of them, and in what volume — all of that lives in the two CSVs.
-Blank templates, a worked example and a plain-language guide are in
-[`client_templates/`](client_templates/); start from
+**To change the experiment -> change CSVs**
+Templates and a guide are in
+[`client_templates/`](client_templates/);
 [`HOW_TO_FILL_IN.md`](client_templates/HOW_TO_FILL_IN.md).
 
-| File | Fields |
-| --- | --- |
-| **Source CSV** | `mix` unique stock ID · `well` source position · `fill` starting volume in µL. Extra columns are ignored. |
-| **Recipe CSV** | `tube` destination position · `final` final volume in µL · one column per stock, named exactly as its `mix` ID, holding transfer volumes in µL. Blank or zero omits that stock. **No diluent column and no notes columns** — any unrecognised column stops the run. |
-
-### How the two tables become a tube
-
-```mermaid
-flowchart LR
-    SRC["<b>Source CSV</b><br/>one row per stock<br/>mix · well · fill"]
-    REC["<b>Recipe CSV</b><br/>one row per destination<br/>tube · final · one column per stock"]
-    RACK["Source rack, slot 3<br/>each stock in its own well"]
-    FAL["Falcon B4, slot 5<br/>the shared diluent"]
-    TUBE["Destination tube, slot 2<br/>filled to <i>final</i>"]
-    SRC -->|"where to draw each stock from"| RACK
-    REC -->|"how much of each stock"| RACK
-    RACK -->|"P300, stock by stock"| TUBE
-    REC -->|"final − sum of volumes"| FAL
-    FAL -->|"P1000, first, into the empty tube"| TUBE
-```
 
 One recipe row, read across, is one tube:
 
@@ -95,11 +74,7 @@ tube A1      1379.7 µL diluent  +  31.3  +  32.1  +  32.9  +  24   =  1500.0 µ
 
 ### Changes requiring additional checks
 
-Changing the labware, the pipettes or the liquid-handling heights is not a rename. The
-destination definition and the stock dispense height go together; the source rack sets the
-fill the sufficiency check demands; and the diluent draw height sets how much must be in
-the Falcon. Change any of them and re-read [§4](#4-labware-setup) and
-[§6](#6-what-the-robot-does) before running, then simulate.
+Labware, pipettes or the liquid-handling heights.
 
 ---
 
