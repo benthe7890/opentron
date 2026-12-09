@@ -27,8 +27,8 @@ requirements = {"robotType": "OT-2", "apiLevel": "2.26"}
 
 # Importing this file in the Opentrons app copies both CSVs from the PC to the
 # OT-2, which must be on and connected. ROBOT_IP is under Robot settings > Networking.
-SOURCES_CSV = r"C:\Users\bf323\Downloads\source_new.csv"  # what is in each source well
-RECIPES_CSV = r"C:\Users\bf323\Downloads\recipes_24.csv"  # uL of each source per tube
+SOURCES_CSV = r"C:\Users\bf323\Downloads\source_example.csv"  # what is in each source well
+RECIPES_CSV = r"C:\Users\bf323\Downloads\recipes_example.csv"  # uL of each source per tube
 ROBOT_IP = "ROBOT_IP_ADDRESS"
 ROBOT_FOLDER = "/var/lib/jupyter/notebooks"
 CSV_VERSION = 1  # add 1 after changing a CSV, then import again
