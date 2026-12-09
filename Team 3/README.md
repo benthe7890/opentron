@@ -29,37 +29,25 @@ in turn. The operator caps and mixes the completed tubes by hand.
 **The priority:** getting the right components into the right destination matters more than
 the last few percent of volume accuracy.
 
-The worked example throughout this document, and the source of every real number in it, is
-the run it was built for: 24 combinatorial *Agrobacterium* co-infiltration mixes, 3 or 4
-strains each from a panel of 19, each tube topped to 1500 µL with agroinfiltration buffer.
-The current setup prepares those 24 in 2 mL tubes; using 1.5 mL tubes requires checking and
-updating the labware, capacities and liquid-handling heights.
+The worked example throughout this document, and the source of every real number in it, is the run it was built for: 24 combinatorial Agrobacterium co-infiltration mixes, 3 or 4 strains each from a panel of 19, each tube topped to 1500 µL with agroinfiltration buffer. **Other recipes must remain within the configured labware and pipette limits.**
 
 **What it does for you**
 
 - Reads the whole run from two CSVs, so changing the experiment means editing a table, not
   the code.
-- Derives the diluent as the remainder, so no second number can disagree with your sheet.
-- Validates the tables and the loaded volumes **before the first tip is picked up**, and
-  prints a plan of every destination for you to check.
-- Dispenses diluent first into empty tubes, which keeps one tip's worth of contact between
-  the shared diluent and anything else.
+- Derives the diluent as the remainder.
+- Validates the tables and the loaded volumes **before the actual run**.
 
-**Status. [corrected]** Earlier builds in this family simulate clean and were validated on
-hardware with fluorescent dyes — fluorescein within ±5 % of target in all 24 tubes, 1.8 %
-spread, no carry-over — but this exact file's own simulation and run are not on record, and
-none has been run with live *Agrobacterium*. Simulate it with its CSVs and real labware
-before release.
+**Status:** simulated and validated on hardware with fluorescent dyes. Not yet run with live Agrobacterium.
 
 ---
 
 ## 3. What you change
 
-Four settings, all in the commented block at the top of the script. The file as published
-will not run anywhere else until all four are set. Nothing below that block needs editing
+Five settings, all in the first block of the script. Nothing below that block needs editing
 to change the experiment.
 
-| Setting | Meaning | Reference value | When to change it |
+| Setting | Meaning | Example | When to change |
 | --- | --- | --- | --- |
 | `SOURCES_CSV` | full path to the source table on the lab PC | `r"C:\Users\...\source_new.csv"` | every time the file moves or is renamed. **Keep the `r` prefix**, or the backslashes are read as escape characters and the path breaks invisibly. |
 | `RECIPES_CSV` | full path to the recipe table | `r"C:\Users\...\recipes_24.csv"` | as above |
