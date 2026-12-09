@@ -82,6 +82,8 @@ Templates and a guide are in
 
 **Diluent placed in slot 5** to avoid the left-mounted P1000 reaching limit in slot 3
 
+**Slot 3 used custom labware definition**. Must be imported into the Opentron app 
+
 <img width="2220" height="2407" alt="image" src="https://github.com/user-attachments/assets/5da2d0cf-94f6-453e-96d6-e96742f9a287" />
 Figure 1. Example labware setup. Deck as you face the robot.
 
