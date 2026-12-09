@@ -97,7 +97,7 @@ Figure 1. Example labware setup. Deck as you face the robot.
    [`client_templates/`](client_templates/). Have it return the source and recipe CSVs
    in the template format.
 2. Save CSVs on the PC connected to the OT-2, in a dedicated folder.
-3. Copy Paste their complete paths into SOURCES_CSV and RECIPES_CSV near the top of the protocol script.
+3. Copy Paste their complete paths into `SOURCES_CSV` and `RECIPES_CSV` near the top of the protocol script. **Keep the `r` before the quotes**, without it the path breaks invisibly to the checks.
 4. In the Opentrons app, open Devices → Robot settings → Networking. Copy the wired IP into ROBOT_IP.
 5. Set the remaining values in [§2](#2-what-you-change).
 6. **Load the deck** as in [§3](#3-labware-setup)
@@ -109,7 +109,7 @@ Figure 1. Example labware setup. Deck as you face the robot.
 
 ---
 
-## 6. What the robot does
+## 5. What the robot does
 
 ### Checks before any movement
 
