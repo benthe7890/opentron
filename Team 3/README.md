@@ -60,27 +60,17 @@ Templates and a guide are in
 [`client_templates/`](client_templates/);
 [`HOW_TO_FILL_IN.md`](client_templates/HOW_TO_FILL_IN.md).
 
-
-One recipe row, read across, is one tube:
-
-```
-recipe row   tube=A1  final=1500   S01=31.3  S02=32.1  S03=32.9  S04=24   (rest blank)
-                                      |         |         |        |
-source CSV   S01→A1  S02→A2  S03→A3  S04→A4  …  gives the well each volume is drawn from
-                                      |         |         |        |
-tube A1      1379.7 µL diluent  +  31.3  +  32.1  +  32.9  +  24   =  1500.0 µL
-             └── derived, never typed ──┘
-```
-
-## Changes requiring additional checks: · Labware · pipettes · the liquid-handling heights.
+**Changes requiring additional checks**: · Labware · pipettes · the liquid-handling heights.
 
 ---
 
-## 4. Labware setup
+## 3. Labware setup
 
-OT-2 with a **P300 Single-Channel GEN2 on the right** and a **P1000 Single-Channel GEN2 on
-the left**. The script requests API level 2.26; use compatible robot and app software, and
-make the Ritter labware definition available during analysis and simulation.
+- **P300 Single-Channel GEN2 on the right**
+- **P1000 Single-Channel GEN2 on the left**. 
+- API level 2.26
+- OT-2 app software
+- labware definition JSON files
 
 | Slot | Labware | Load name | Contents |
 | --- | --- | --- | --- |
