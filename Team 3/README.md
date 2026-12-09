@@ -97,49 +97,17 @@ Figure 1. Example labware setup. Deck as you face the robot.
 2. Save CSVs on the PC connected to the OT-2, in a dedicated folder.
 3. Copy Paste their complete paths into SOURCES_CSV and RECIPES_CSV near the top of the protocol script.
 4. In the Opentrons app, open Devices → Robot settings → Networking. Copy the wired IP into ROBOT_IP.
-5. Set the remaining values in [§3](#3-what-you-change), with the robot switched on and
-   connected to the PC.
-6. **Load the deck** as in [§4](#4-labware-setup)
+5. Set the remaining values in [§2](#2-what-you-change).
+6. **Load the deck** as in [§3](#3-labware-setup)
 7. **Import the protocol** in the app. The protocol uploads both CSVs
    during analysis and verifies them.
-8. Complete the app's setup checks. Then run the protocol.
-9. When the robot finishes, **cap every destination tube and invert it five or six times**
+8. **Run.** Complete the app's setup checks and start
+9. **Cap every destination tube and invert it five or six times**
    before sampling or measurement.
 
 ---
 
 ## 6. What the robot does
-
-```mermaid
-flowchart TD
-    A["Read both CSVs"] --> B["Run every check<br/>nothing has moved yet"]
-    B -->|"a check fails"| X["Stop, naming the destination<br/>or stock at fault"]
-    B -->|"all checks pass"| C["Print the plan: every destination<br/>and everything going into it"]
-    C --> D["<b>Diluent phase</b><br/>one P1000 tip, into every destination<br/>while they are still empty"]
-    D --> E["<b>Next stock</b>"]
-    E --> F["Mix its source 3 × 200 µL"]
-    F --> G["Draw this trip's volumes"]
-    G --> H["Dispense into each destination of the trip,<br/>above the liquid, with a 10 µL air gap"]
-    H -->|"more trips for this stock"| F
-    H -->|"more stocks to do"| E
-    H -->|"last stock done"| I["Operator caps each tube<br/>and inverts it 5–6 times"]
-```
-
-### Sequence
-
-Diluent goes into every destination first, on one P1000 tip, while the tubes are still
-empty. Each stock then follows on one P300 tip, kept for all of that stock's loading trips,
-with the source mixed three times at 200 µL before every load. On shared trips the protocol
-draws a 40 µL allowance, returns 20 µL before the first destination and returns the
-remaining excess to the same source at the end. Stock is dispensed above the liquid, so the
-tip never enters the mixture, and **the tip returns to its source between trips** — a
-deviation from the protocol's one hard rule, listed under [Limits](#limits).
-
-**[corrected] Check the stock dispense height against the file before release.** 39.1 mm
-is the full depth of an Eppendorf 2 mL Safe-Lock tube, which makes it the rim rather than a
-height above the liquid; the value 2 mm below the rim is 37. At 1500 µL the liquid stands
-about 29 mm, so either clears it, but a dispense set at the rim leaves no margin for tube
-seating or a tip that is not perfectly straight.
 
 ### Checks before movement
 
