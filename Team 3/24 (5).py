@@ -1,7 +1,7 @@
-"""24 combinations, with 19 dyes standing in for the strains.
+"""24 combinations, with 19 stocks standing in for the strains.
 
-Buffer goes in first with one P1000 tip. Then each dye goes in by P300, one tip
-per dye, from rim height so that it never touches what is in the tubes.
+Buffer goes in first with one P1000 tip. Then each stock goes in by P300, one tip
+per stock, from rim height so that it never touches what is in the tubes.
 The tubes are not mixed: cap and invert them by hand.
 """
 import base64
@@ -43,7 +43,7 @@ RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)  # P1000 cannot reach al
 BUFFER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
 TIPS = ("opentrons_96_tiprack_300ul", 1)
 BUFFER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
-PIPETTE = ("p300_single_gen2", "right")        # dyes
+PIPETTE = ("p300_single_gen2", "right")        # stocks
 BUFFER_PIPETTE = ("p1000_single_gen2", "left")  # buffer
 
 
@@ -62,17 +62,17 @@ TOUCH_SPEED = 100
 
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
-DISPENSE_HEIGHT = 39.1   # dyes: 39.1 is the tube's rim; must stay above the liquid
+DISPENSE_HEIGHT = 39.1   # stocks: 39.1 is the tube's rim; must stay above the liquid
 BUFFER_DRAW_HEIGHT = 10   # must stay below the buffer surface
 BUFFER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
 PAUSE_SECONDS = 0.5
 BUFFER_OVERDRAW = 50        # extra uL drawn on a shared buffer trip, then returned
-DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then returned
-DYE_PUSH_BACK = 20       # uL of that buffer returned before the first tube, because the
-                         # first dispense is the least accurate; keep below DYE_BUFFER
-DYE_AIR_GAP = 10         # uL of air drawn after the dye and after each tube, against
+STOCK_BUFFER = 40          # extra uL drawn for a shared stock tip, then returned
+STOCK_PUSH_BACK = 20       # uL of that buffer returned before the first tube, because the
+                         # first dispense is the least accurate; keep below STOCK_BUFFER
+STOCK_AIR_GAP = 10         # uL of air drawn after the stock and after each tube, against
                          # drips; leaves 250 of the 300 uL tip to share between tubes
 STOCK_MIX = (3, 200)     # stir a source before each draw: times, uL (0 times = never)
 
@@ -105,9 +105,9 @@ def run(protocol):
     sources = {row["mix"]: (reservoir[row["well"]], float(row["fill"]))
                for row in read(SOURCES_CSV)}
     recipes = read_recipes(sources, tubes, p300, p1000)
-    dye_trips = {mix: list(trips([(tubes[tube], recipe[mix])
+    stock_trips = {mix: list(trips([(tubes[tube], recipe[mix])
                                   for tube, recipe in recipes.items() if mix in recipe],
-                                 p300.max_volume - DYE_AIR_GAP, DYE_BUFFER,
+                                 p300.max_volume - STOCK_AIR_GAP, STOCK_BUFFER,
                                  p300.min_volume))
                  for mix in sources}
     check_sources_are_enough(sources, recipes, buffer, BUFFER[1])
@@ -121,7 +121,7 @@ def run(protocol):
     def leave(pipette, well, blow_out=False, wipe=True):
         """Rise to just below the rim, blow out if asked, then touch tip.
 
-        Buffer skips the slow rise and the touch: its tip never meets dye.
+        Buffer skips the slow rise and the touch: its tip never meets stock.
         """
         exit_point = well.top(-EXIT_DEPTH)
         pipette.move_to(exit_point, force_direct=True,
@@ -155,28 +155,28 @@ def run(protocol):
             p1000.blow_out(buffer.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
-    # Then one dye at a time, with one tip per dye. DISPENSE_HEIGHT keeps the
+    # Then one stock at a time, with one tip per stock. DISPENSE_HEIGHT keeps the
     # tip clear of the liquid, so it can go from tube to tube and back for more.
     for mix, (well, _) in sources.items():
-        if not dye_trips[mix]:
+        if not stock_trips[mix]:
             continue
         p300.pick_up_tip()
-        for trip in dye_trips[mix]:
+        for trip in stock_trips[mix]:
             if STOCK_MIX[0]:
                 set_rates(p300, STIR_FLOW, STIR_FLOW)
                 p300.mix(*STOCK_MIX, well.bottom(DRAW_HEIGHT))
                 set_rates(p300, *MIX_RATES)
             shared = len(trip) > 1
-            draw(p300, well, drawn(trip, DYE_BUFFER), DRAW_HEIGHT)
-            p300.aspirate(DYE_AIR_GAP, well.top())
+            draw(p300, well, drawn(trip, STOCK_BUFFER), DRAW_HEIGHT)
+            p300.aspirate(STOCK_AIR_GAP, well.top())
             doses = [(tube.bottom(DISPENSE_HEIGHT), uL) for tube, uL in trip]
             if shared:
-                doses.insert(0, (well.top(), DYE_PUSH_BACK))
+                doses.insert(0, (well.top(), STOCK_PUSH_BACK))
             for spot, uL in doses:
-                p300.dispense(DYE_AIR_GAP + uL, spot, push_out=0)  # air, then dye
+                p300.dispense(STOCK_AIR_GAP + uL, spot, push_out=0)  # air, then stock
                 pause()
                 if shared:
-                    p300.aspirate(DYE_AIR_GAP, spot)
+                    p300.aspirate(STOCK_AIR_GAP, spot)
                 else:  # no buffer in the tip, so empty it fully
                     p300.blow_out(spot)
             if shared:  # the rest of the buffer goes back to its own well
@@ -299,7 +299,7 @@ def read_recipes(sources, tubes, p300, p1000):
 def check_sources_are_enough(sources, recipes, buffer, buffer_fill):
     """Every source must still cover the tip at its last draw."""
     stir = STOCK_MIX[1] if STOCK_MIX[0] else 0
-    jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()) + DYE_BUFFER,
+    jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()) + STOCK_BUFFER,
              DRAW_HEIGHT, stir)
             for mix, (well, fill) in sources.items()]
     jobs.append(("buffer", buffer, buffer_fill,
