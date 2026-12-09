@@ -57,8 +57,10 @@ to change the experiment.
 
 **To change the experiment -> change CSVs**
 Templates and a guide are in
-[`client_templates/`](client_templates/);
-[`HOW_TO_FILL_IN.md`](client_templates/HOW_TO_FILL_IN.md).
+Templates and a guide:
+[`sources_19_template.csv`](sources_19_template.csv),
+[`recipes_24_template.csv`](recipes_24_template.csv),
+[`HOW_TO_FILL_IN.md`](HOW_TO_FILL_IN.md).
 
 
 **Change with care**: · Labware · pipettes · the liquid-handling heights & speeds.
@@ -82,7 +84,7 @@ Templates and a guide are in
 
 **Diluent placed in slot 5** to avoid the left-mounted P1000 reaching limit in slot 3
 
-**Slot 3 used custom labware definition**. Must be imported into the Opentron app 
+**Slot 3 used custom labware definition [`ritter430010066_24_wellplate_10000ul`](ritter430010066_24_wellplate_10000ul.json)**. Must be imported into the Opentron app 
 
 <img width="2220" height="2407" alt="image" src="https://github.com/user-attachments/assets/5da2d0cf-94f6-453e-96d6-e96742f9a287" />
 Figure 1. Example labware setup. Deck as you face the robot.
@@ -95,8 +97,9 @@ Figure 1. Example labware setup. Deck as you face the robot.
 ## 4. What you do: setup and run
 
 1. **Produce two CSVs.** The suggested route: give an AI assistant 1) wherever the per-stock transfer volumes were calculated, 2) whatever file holds
-   the map of which stock sits in which source well, and 3) the templates from
-   [`client_templates/`](client_templates/). Have it return the source and recipe CSVs
+   the map of which stock sits in which source well, and 3) the templates  [`sources_19_template.csv`](sources_19_template.csv) and
+   [`recipes_24_template.csv`](recipes_24_template.csv), and 4) the guide
+   [`HOW_TO_FILL_IN.md`](HOW_TO_FILL_IN.md). Have it return the source and recipe CSVs
    in the template format.
 2. Save CSVs on the PC connected to the OT-2, in a dedicated folder.
 3. Copy Paste their complete paths into `SOURCES_CSV` and `RECIPES_CSV` near the top of the protocol script. **Keep the `r` before the quotes**, without it the path breaks invisibly to the checks.
