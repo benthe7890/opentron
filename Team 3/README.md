@@ -72,13 +72,13 @@ Templates and a guide are in
 - OT-2 app software
 - labware definition JSON files
 
-| Slot | Labware | Load name | Contents |
+| Slot | Labware | Load name |
 | --- | --- | --- | --- |
-| 1 | Opentrons 300 µL tip rack | `opentrons_96_tiprack_300ul` | 19 tips used for this example |
-| 2 | 24-position rack, Eppendorf 2 mL Safe-Lock | `opentrons_24_tuberack_eppendorf_2ml_safelock_snapcap` | **destinations** A1–D6, empty and uncapped |
-| 3 | Ritter 24-well source plate | `ritter430010066_24_wellplate_10000ul` | the stocks, at the positions in the source CSV |
-| 4 | Opentrons 1000 µL tip rack | `opentrons_96_tiprack_1000ul` | one tip used |
-| 5 | Falcon rack, 4 × 50 mL + 6 × 15 mL | `opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical` | 40 000 µL of diluent in a 50 mL tube at B4 |
+| 1 | Opentrons 300 µL tip rack | `opentrons_96_tiprack_300ul` |
+| 2 | 24-position rack, Eppendorf 2 mL Safe-Lock | `opentrons_24_tuberack_eppendorf_2ml_safelock_snapcap` | 
+| 3 | Ritter 24-well source plate | `ritter430010066_24_wellplate_10000ul` | 
+| 4 | Opentrons 1000 µL tip rack | `opentrons_96_tiprack_1000ul` |
+| 5 | Falcon rack, 4 × 50 mL + 6 × 15 mL | `opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical` |
 
 Deck as you face the robot. Leave every unlisted position clear.
 
