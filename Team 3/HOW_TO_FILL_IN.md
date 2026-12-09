@@ -31,8 +31,10 @@ One row per stock. Replace `stock_01`… with your own names.
 
 One row per destination. **Every dose must be between 20 and 300 µL**, and what is left over for the diluent must be at least 100 µL —> those are the pipettes' limits.
 
+**A row with all stock cells blank requests diluent only.** Delete rows for destinations you do not want to prepare.
+
 **You never type the diluent.** The protocol works it out as `final` minus the stocks in
 that row, so there is no second number that can disagree with your sheet.
 
-Keep the column names identical between the two files, and do not add columns. The protocol matches on the names and stops if it meets one it does not know.
+Each stock column heading in the recipe CSV must exactly match a value in the source CSV's `mix` column. The protocol matches on the names and stops if it meets one it does not know.
 
