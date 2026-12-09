@@ -125,9 +125,7 @@ loaded volume.
 
 -**The robot doesn't actually measure the liquid levels**. So for the checks are arithmetic, estimated them based on volumes you supply (`fill` column in Source CSV and the number in `WATER`). Declare less volume - run stops. Declare more - checkes are passed but tips will draw air though the run.
 
--**Proof-read input files** because black or negative entries in CSVs are omitted rather than rejected.  
+-**Proof-read input files** because blank or negative entries in CSVs are omitted rather than rejected.  
 
--**One P300 tip is kept per stock and returns to its source** after visiting multiple destinations. For live cultures, may be a contamination risk. The tip draws headspace air from each open tube and blows it back into the shared stock. Though we have set high dispence height, this is not a guaranteed prevention. Consider switch tips per culture transfer.
-
-NOTE: 
+-**One P300 tip is kept per stock and returns to its source** after visiting multiple destinations. For live cultures this may be a contamination risk. The tip draws headspace air from each open tube and blows it back into the shared stock. Though we have set high dispence height, this is not a guaranteed prevention. Consider switch tips per culture transfer.
 
