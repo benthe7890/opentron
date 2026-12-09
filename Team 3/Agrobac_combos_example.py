@@ -1,4 +1,4 @@
-"""24 combinations, with 19 stocks standing in for the strains.
+"""24 combinations, with 19 stocks standing in for the strains (denoted as STOCK in this protocol).
 
 Buffer goes in first with one P1000 tip. Then each stock goes in by P300, one tip
 per stock, from rim height so that it never touches what is in the tubes.
