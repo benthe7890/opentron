@@ -72,9 +72,7 @@ tube A1      1379.7 µL diluent  +  31.3  +  32.1  +  32.9  +  24   =  1500.0 µ
              └── derived, never typed ──┘
 ```
 
-### Changes requiring additional checks
-
-Labware, pipettes or the liquid-handling heights.
+## Changes requiring additional checks: · Labware · pipettes · the liquid-handling heights.
 
 ---
 
