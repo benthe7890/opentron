@@ -36,7 +36,7 @@ The worked example throughout this document, and the source of every real number
 - Reads the whole run from two CSVs, so changing the experiment means editing a table, not
   the code.
 - Derives the diluent as the remainder, no need to calculate yourself.
-- Validates the tables and the loaded volumes **before the actual run**.
+- Validates the tables and the loaded volumes before the actual run.
 
 **Status:** simulated and validated on hardware with fluorescent dyes. Not yet run with live Agrobacterium.
 
@@ -90,39 +90,21 @@ Figure 1. Example labware setup. Deck as you face the robot.
 
 ## 4. What you do: setup and run
 
-1. **Produce your two CSVs.** The recommended route is to hand an AI assistant three
-   things — wherever the per-stock transfer volumes were calculated, whatever file holds
-   the map of which stock sits in which source well, and the blank templates from
-   [`client_templates/`](client_templates/) — and have it return the source and recipe CSVs
-   in the template format. The files in this repository are the worked example, not your
-   run.
-2. **Check the CSVs before you use them**, however they were written: stock IDs and source
-   positions are unique, each destination appears once, the IDs in the two files match
-   exactly, and every intended stock has a volume. Save as comma-separated UTF-8, numbers
-   without units. Keep the record of what each stock ID actually contains outside these
-   files.
-3. Save both CSVs on the Windows PC connected to the OT-2, in a dedicated folder rather
-   than Downloads, which may be redirected to OneDrive and give a path other than the one
-   you expect. If you downloaded anything from GitHub, use **Download raw file** and do not
-   open and re-save it in Notepad — Notepad's Save As defaults to Text Documents and will
-   silently make it `.csv.txt`.
-4. Set the four values in [§3](#3-what-you-change), with the robot switched on and
+1. **Produce two CSVs.** The suggested route: give an AI assistant 1) wherever the per-stock transfer volumes were calculated, 2) whatever file holds
+   the map of which stock sits in which source well, and 3) the templates from
+   [`client_templates/`](client_templates/). Have it return the source and recipe CSVs
+   in the template format.
+2. Save CSVs on the PC connected to the OT-2, in a dedicated folder.
+3. Copy Paste their complete paths into SOURCES_CSV and RECIPES_CSV near the top of the protocol script.
+4. In the Opentrons app, open Devices → Robot settings → Networking. Copy the wired IP into ROBOT_IP.
+5. Set the remaining values in [§3](#3-what-you-change), with the robot switched on and
    connected to the PC.
-5. **Load the deck** as in [§4](#4-labware-setup): tips in slots 1 and 4, destination tubes
-   empty and uncapped in slot 2, stocks at their CSV positions in slot 3, diluent in Falcon
-   B4 in slot 5.
-6. **Import the protocol** in the Windows app. On Windows the script uploads both CSVs
-   during analysis and verifies the copied bytes; on the robot it reads them from
-   `/var/lib/jupyter/notebooks`. Resolve any upload or analysis error before proceeding.
-7. **Read the printed plan.** Check every destination's line against the intended recipe,
-   and in particular **count the components on each line** — a missing CSV row is the one
-   error the protocol cannot see (see [§6, Limits](#limits)). Confirm stock identities,
-   deck positions, starting volumes, pipettes and available tips. Three things in that
-   section decide whether to start at all: the retained tip if you are running live
-   cultures, the source fill volumes, and that component count.
-8. Complete the app's setup checks and the required simulation, then run the protocol.
+6. **Load the deck** as in [§4](#4-labware-setup)
+7. **Import the protocol** in the app. The protocol uploads both CSVs
+   during analysis and verifies them.
+8. Complete the app's setup checks. Then run the protocol.
 9. When the robot finishes, **cap every destination tube and invert it five or six times**
-   before sampling or measurement. Nothing is mixed by the robot.
+   before sampling or measurement.
 
 ---
 
