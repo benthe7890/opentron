@@ -105,10 +105,10 @@ Figure 1. Example labware setup. Deck as you face the robot.
 3. Copy Paste their complete paths into `SOURCES_CSV` and `RECIPES_CSV` near the top of the protocol script. **Keep the `r` before the quotes**, without it the path breaks invisibly to the checks.
 4. In the Opentrons app, open Devices → Robot settings → Networking. Copy the wired IP into ROBOT_IP.
 5. Set the remaining values in [§2](#2-what-you-change).
-6. **Load the deck** as in [§3](#3-labware-setup)
-7. **Import the protocol** in the app. The protocol uploads both CSVs
+6. **Load the deck** as in [§3](#3-labware-setup).
+7. **Import the protocol** in the app. The protocol uploads both CSVs.
    during analysis and verifies them.
-8. **Run.** Complete the app's setup checks and start
+8. **Run.** Complete the app's setup checks and start.
 9. **Cap every destination tube and invert it five or six times**
    before sampling or measurement.
 
