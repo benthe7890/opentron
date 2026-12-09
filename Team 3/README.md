@@ -1,35 +1,8 @@
-# OT-2 combinatorial mixing
-
-**Protocol file:** `24.py` · **Version:** 3 pm build, 8 December 2026 · **Robot:** Opentrons OT-2
+# READ ME - TEAM 3 - Combinatorial mixing
 
 **Authors:** Mingyu Pan · Tianshu Wang · Ben Flowers · Alina Legostaeva
 
-> ### Corrections to the 3 pm draft
->
-> Three corrections and two additions were made to this version. Each is tagged inline
-> with **[corrected]** or **[added]** so you can find it. Delete this box once you have
-> read them.
->
-> 1. **The retained tip** (§6, under *Sequence* and again under *Limits*). The draft noted
->    that carry-over "needs checking". It is more specific than that: the tip going back to
->    its source after visiting destinations is a path from open destination tubes into a
->    stock, which is the identity error the client calls unacceptable. The behaviour is
->    documented as it stands and named as a deviation from the protocol's one hard rule,
->    with the fix.
-> 2. **Two numbers** (§6 *Sequence*, §4 *Source fills*). 39.1 mm is the full depth of a
->    2 mL Safe-Lock tube, i.e. the rim, not a height above the liquid — flagged for
->    verification against the file. And the 2000 µL source fills conflict with the client's
->    1 mL, which the Ritter plate makes worse.
-> 3. **The missing-row hole** (§6 *Limits*). "Zero or blank means omit that stock" is true
->    and is also the one input error nothing catches, because the derived diluent absorbs
->    it. Added beside the duplicate-ID and negative-entry notes, with its detector.
->
-> Additions: why the sources sit in slot 3 (§4), and the plate-reader result for the
-> earlier version in the status note (§2).
-
----
-
-## 2. Overview
+## 1. Overview
 
 `24.py` is an OT-2 ready protocol that prepares X combinations from a set of Y stocks in
 destination tubes (1.5 or 2 mL). Each destination receives
