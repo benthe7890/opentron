@@ -1,6 +1,6 @@
 # How to fill in the two CSVs
 
-The protocol does no OD600 arithmetic. You work the volumes out in Excel as you do now,
+You work the volumes out elsewhere as you do now eg. in Excel,
 and these two files tell the robot where everything is and how much to move.
 
 You can fill them in by hand, or give this file and the two templates to an AI assistant
