@@ -49,11 +49,11 @@ to change the experiment.
 
 | Setting | Meaning | Example | When to change |
 | --- | --- | --- | --- |
-| `SOURCES_CSV` | full path to the source table on the lab PC | `r"C:\Users\...\source_new.csv"` | every time the file moves or is renamed. **Keep the `r` prefix**, or the backslashes are read as escape characters and the path breaks invisibly. |
-| `RECIPES_CSV` | full path to the recipe table | `r"C:\Users\...\recipes_24.csv"` | as above |
-| `ROBOT_IP` | the robot's wired address, from Devices → Robot settings → Networking | `"169.254.66.38"` | **read it fresh every run.** That tested value is a link-local address assigned over a direct cable and does not persist. |
-| `CSV_VERSION` | defeats the app's analysis cache | `1` | increment by one after every CSV edit, then re-import, or the robot keeps the copy it already has. |
-| `WATER` | diluent well in the Falcon rack, and how much is actually in it, in µL | `("B4", 40000)` | whenever the well or the loaded volume changes. 24 destinations at 1500 µL need ≈ 33 mL plus trip overhead. The protocol refuses to start if the number is short of what the recipes demand. |
+| `SOURCES_CSV` | full path to Source CSV on the lab PC | `r"C:\Users\...\source_new.csv"` | file added, moves or renamed |
+| `RECIPES_CSV` | full path to Recipe table | `r"C:\Users\...\recipes_24.csv"` | as above |
+| `ROBOT_IP` | the robot's wired address| `"169.254.66.38"` | using a new robot |
+| `CSV_VERSION` | input revision marker | `1` | increment after CSV edits, then re-import |
+| `WATER` | diluent well and how much is actually in it, in µL | `("B4", 40000)` | well or loaded volume changes|
 
 **The experiment itself is not in the code.** Which stocks exist, where they sit, which
 combination gets which of them, and in what volume — all of that lives in the two CSVs.
