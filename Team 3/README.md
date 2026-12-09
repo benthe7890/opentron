@@ -60,9 +60,8 @@ Templates and a guide are in
 [`client_templates/`](client_templates/);
 [`HOW_TO_FILL_IN.md`](client_templates/HOW_TO_FILL_IN.md).
 
-Feel free to adjust speeds.
 
-**Changes requiring additional checks**: · Labware · pipettes · the liquid-handling heights.
+**Change with care**: · Labware · pipettes · the liquid-handling heights & speeds.
 
 ---
 
@@ -71,6 +70,7 @@ Feel free to adjust speeds.
 - **P300 Single-Channel GEN2 on the right**
 - **P1000 Single-Channel GEN2 on the left**
 - 2 ml and 1.5 ml destinations tube can both be used. However, in 1,500 µL recipes liquid reached 1.5 ml tube brim as pipette tip displaces the liquid.
+- The configured starting diluent volume is 40,000 µL.
 
 | Slot | Labware | JSON Name |
 | --- | --- | --- |
@@ -117,62 +117,17 @@ The script checks for: CSVs access · destination tubes listed twice· final vol
 
 Each failure names the destination or stock at fault.
 
-For a missing-file error, correct the full path and filename. For an upload error, check the
+You correct the errors. For a missing-file error, correct the full path and filename. For an upload error, check the
 connection and wired IP. For a volume or source-sufficiency error, correct the recipe or
 loaded volume.
 
 ### Limits
 
-The Robot arithmetically predicts the 
+-**The robot doesn't actually measure the liquid levels**. So for the checks are arithmetic, estimated them based on volumes you supply (`fill` column in Source CSV and the number in `WATER`). Declare less volume - run stops. Declare more - checkes are passed but tips will draw air though the run.
 
-Liquid levels are geometric
-estimates based on planned volumes; the robot does not measure the actual contents.
+-**Proof-read input files** because black or negative entries in CSVs are omitted rather than rejected.  
 
-**[corrected] A missing recipe row is the one input error nothing catches.** "Zero or blank
-means omit that stock" is what makes the table easy to fill in, and it is also why a
-four-stock destination given only three entries runs clean: the derived diluent absorbs the
-shortfall, the tube still reaches exactly its final volume, and nothing in the CSV says how
-many stocks that destination was supposed to have. **The detector is the printed plan**:
-check the number of components on each destination's line against the expected count (4 for
-combinations 1–19, 3 for 20–24, per `combination_numbers.csv`). This is the error the
-client calls unacceptable, and a human reading the plan is the only thing that sees it.
+-**One P300 tip is kept per stock and returns to its source** after visiting multiple destinations. For live cultures, may be a contamination risk. The tip draws headspace air from each open tube and blows it back into the shared stock. Though we have set high dispence height, this is not a guaranteed prevention. Consider switch tips per culture transfer.
 
-**[corrected] One P300 tip is retained across all of a stock's loading trips, and returns
-to the source after visiting destinations.** With dye that is merely a carry-over question.
-With live cultures it is a path from open destination tubes back into a strain stock, and a
-contaminated stock spoils every tube made from it, including the ones already finished.
-**For a run with cultures, use a fresh tip per load** — the variant that does this costs
-about four extra tips (23 instead of 19) and changes nothing else. Keep the retained tip
-only for dye.
-
-Input errors that still need manual review: duplicate source IDs can overwrite earlier rows,
-repeated source positions are not rejected, and negative recipe entries are omitted rather
-than rejected. The general CSV structure does not make this configuration suitable for
-arbitrary liquids, volumes or labware.
-
-Other limits worth knowing before a run:
-
-- **Settling, foaming and the OD600 arithmetic have never been tested**, because validation
-  used dye and water. A dye solution does not sediment; a culture does.
-- **Diluent headroom is thin.** The run consumes about 33.2 mL and the sufficiency check
-  needs about 39.6 mL of the declared 40 mL in the Falcon. A 25th destination or a higher
-  final volume needs the diluent draw height lowered first.
-- **Use a fresh 300 µL tip rack for each run.** A second run restarts at tip A1, so a
-  part-used rack makes the pipette descend on empty positions and pipette air with no error.
-- **Dispensing above the liquid is not hardware-validated** on this version — see the
-  39.1 mm note above.
-
----
-
-## 7. Supporting files
-
-| File | What it is | Needed to run? |
-| --- | --- | --- |
-| `24.py` | the protocol | **yes** |
-| your two CSVs | the experiment: stocks, positions, fills, volumes | **yes** |
-| `labware/ritter430010066_24_wellplate_10000ul.json` | custom definition for the Ritter 24-well source plate; must be available to the app and to the simulator | **yes** |
-| [`client_templates/`](client_templates/) | blank templates, `HOW_TO_FILL_IN.md`, a filled example, and `combination_numbers.csv` mapping combination numbers to tube positions | to prepare the CSVs, not at run time |
-| Pseudocode document | high-level description of the protocol's logic, submitted separately | no — submission requirement |
-| `run_24_1h31_results/` | fluorescence data and per-destination accuracy from the 7 December run of an earlier build | no — validation record |
-| `quick_check_24/speedup/24_fast_sim.log` | simulation log of an earlier build, showing the printed plan and the full command stream | no — validation record |
+NOTE: 
 
