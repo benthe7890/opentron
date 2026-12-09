@@ -60,6 +60,8 @@ Templates and a guide are in
 [`client_templates/`](client_templates/);
 [`HOW_TO_FILL_IN.md`](client_templates/HOW_TO_FILL_IN.md).
 
+Feel free to adjust speeds.
+
 **Changes requiring additional checks**: · Labware · pipettes · the liquid-handling heights.
 
 ---
@@ -109,18 +111,22 @@ Figure 1. Example labware setup. Deck as you face the robot.
 
 ## 6. What the robot does
 
-### Checks before movement
+### Checks before any movement
 
-Before picking up a tip, the script checks duplicate destinations, unknown stock columns,
-final volumes, transfer limits and predicted source sufficiency. Each failure stops the run
-before any movement and names the destination or stock at fault. Liquid levels are geometric
-estimates based on planned volumes; the robot does not measure the actual contents.
+The script checks for: CSVs access · destination tubes listed twice· final volume fits tubes · stock transfer within pipette limits · each source hold enough stock. 
+
+Each failure names the destination or stock at fault.
 
 For a missing-file error, correct the full path and filename. For an upload error, check the
 connection and wired IP. For a volume or source-sufficiency error, correct the recipe or
-loaded volume; **do not lower aspiration heights simply to bypass the check.**
+loaded volume.
 
 ### Limits
+
+The Robot arithmetically predicts the 
+
+Liquid levels are geometric
+estimates based on planned volumes; the robot does not measure the actual contents.
 
 **[corrected] A missing recipe row is the one input error nothing catches.** "Zero or blank
 means omit that stock" is what makes the table easy to fill in, and it is also why a
