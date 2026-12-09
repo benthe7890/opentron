@@ -1,6 +1,6 @@
-"""24 combinations, with 19 dyes standing in for the strains and water for the buffer.
+"""24 combinations, with 19 dyes standing in for the strains.
 
-Water goes in first with one P1000 tip. Then each dye goes in by P300, one tip
+Buffer goes in first with one P1000 tip. Then each dye goes in by P300, one tip
 per dye, from rim height so that it never touches what is in the tubes.
 The tubes are not mixed: cap and invert them by hand.
 """
@@ -15,7 +15,7 @@ from urllib.parse import quote
 metadata = {
     "protocolName": "24 combinations - 19 dummy strains, client volumes",
     "description": "Fills tubes A1-D6 to 1500 uL: 3 or 4 dummy strains of "
-                   "24-44 uL each, topped with 1357-1416 uL of water in 36 "
+                   "24-44 uL each, topped with 1357-1416 uL of buffer in 36 "
                    "trips. 19 P300 tips, 1 P1000 tip. Expected "
                    "485/520 and 570/633 readings are in "
                    "expected_readings_24_pure.csv.",
@@ -33,24 +33,24 @@ ROBOT_IP = "ROBOT_IP_ADDRESS"
 ROBOT_FOLDER = "/var/lib/jupyter/notebooks"
 CSV_VERSION = 1  # add 1 after changing a CSV, then import again
 
-WATER = ("B4", 40000)  # well in the Falcon rack, starting uL
+BUFFER = ("B4", 40000)  # well in the Falcon rack, starting uL
 
 
 # ---- Deck -------------------------------------------------------------------
 
 TUBES = ("opentrons_24_tuberack_eppendorf_2ml_safelock_snapcap", 2)
 RESERVOIR = ("ritter430010066_24_wellplate_10000ul", 3)  # P1000 cannot reach all of slot 3
-WATER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
+BUFFER_RACK = ("opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical", 5)
 TIPS = ("opentrons_96_tiprack_300ul", 1)
-WATER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
+BUFFER_TIPS = ("opentrons_96_tiprack_1000ul", 4)
 PIPETTE = ("p300_single_gen2", "right")        # dyes
-WATER_PIPETTE = ("p1000_single_gen2", "left")  # water
+BUFFER_PIPETTE = ("p1000_single_gen2", "left")  # buffer
 
 
 # ---- How to move ------------------------------------------------------------
 
 # Flow rates in uL/s; pairs are (aspirate, dispense).
-WATER_RATES = (400, 500)
+BUFFER_RATES = (400, 500)
 MIX_RATES = (150, 300)     # slow draw for accuracy, fast push so no drop hangs
 STIR_FLOW = 60
 BLOW_OUT = 100
@@ -63,12 +63,12 @@ TOUCH_SPEED = 100
 # Heights in mm above the floor of the well or tube.
 DRAW_HEIGHT = 2
 DISPENSE_HEIGHT = 39.1   # dyes: 39.1 is the tube's rim; must stay above the liquid
-WATER_DRAW_HEIGHT = 10   # must stay below the water surface
-WATER_DISPENSE_HEIGHT = 20
+BUFFER_DRAW_HEIGHT = 10   # must stay below the buffer surface
+BUFFER_DISPENSE_HEIGHT = 20
 EXIT_DEPTH = 2           # mm below the rim, for blow-out and touch tip
 
 PAUSE_SECONDS = 0.5
-WATER_BUFFER = 50        # extra uL drawn on a shared water trip, then returned
+BUFFER_OVERDRAW = 50        # extra uL drawn on a shared buffer trip, then returned
 DYE_BUFFER = 40          # extra uL drawn for a shared dye tip, then returned
 DYE_PUSH_BACK = 20       # uL of that buffer returned before the first tube, because the
                          # first dispense is the least accurate; keep below DYE_BUFFER
@@ -87,16 +87,16 @@ def run(protocol):
 
     tubes = protocol.load_labware(*TUBES)
     reservoir = protocol.load_labware(*RESERVOIR)
-    water = protocol.load_labware(*WATER_RACK)[WATER[0]]
+    buffer = protocol.load_labware(*BUFFER_RACK)[BUFFER[0]]
     p300 = protocol.load_instrument(*PIPETTE, tip_racks=[protocol.load_labware(*TIPS)])
-    p1000 = protocol.load_instrument(*WATER_PIPETTE,
-                                     tip_racks=[protocol.load_labware(*WATER_TIPS)])
+    p1000 = protocol.load_instrument(*BUFFER_PIPETTE,
+                                     tip_racks=[protocol.load_labware(*BUFFER_TIPS)])
 
     def set_rates(pipette, aspirate, dispense):
         pipette.flow_rate.aspirate = aspirate
         pipette.flow_rate.dispense = dispense
 
-    for pipette, rates in ((p1000, WATER_RATES), (p300, MIX_RATES)):
+    for pipette, rates in ((p1000, BUFFER_RATES), (p300, MIX_RATES)):
         pipette.default_speed = TRAVEL_SPEED
         set_rates(pipette, *rates)
         pipette.flow_rate.blow_out = BLOW_OUT
@@ -110,7 +110,7 @@ def run(protocol):
                                  p300.max_volume - DYE_AIR_GAP, DYE_BUFFER,
                                  p300.min_volume))
                  for mix in sources}
-    check_sources_are_enough(sources, recipes, water, WATER[1])
+    check_sources_are_enough(sources, recipes, buffer, BUFFER[1])
     for tube, recipe in recipes.items():
         protocol.comment(f"{tube}: " + ", ".join(f"{uL:g} uL {liquid}"
                                                  for liquid, uL in recipe.items()))
@@ -121,7 +121,7 @@ def run(protocol):
     def leave(pipette, well, blow_out=False, wipe=True):
         """Rise to just below the rim, blow out if asked, then touch tip.
 
-        Water skips the slow rise and the touch: its tip never meets dye.
+        Buffer skips the slow rise and the touch: its tip never meets dye.
         """
         exit_point = well.top(-EXIT_DEPTH)
         pipette.move_to(exit_point, force_direct=True,
@@ -142,17 +142,17 @@ def run(protocol):
         pause()
         leave(pipette, tube, blow_out, wipe=False)
 
-    # Water first, while the tubes are empty, so one tip is enough.
-    doses = [(tubes[tube], recipe["water"]) for tube, recipe in recipes.items()
-             if "water" in recipe]
+    # Buffer first, while the tubes are empty, so one tip is enough.
+    doses = [(tubes[tube], recipe["buffer"]) for tube, recipe in recipes.items()
+             if "buffer" in recipe]
     p1000.pick_up_tip()
-    for trip in trips(doses, p1000.max_volume, WATER_BUFFER, p1000.min_volume):
+    for trip in trips(doses, p1000.max_volume, BUFFER_OVERDRAW, p1000.min_volume):
         shared = len(trip) > 1
-        draw(p1000, water, drawn(trip, WATER_BUFFER), WATER_DRAW_HEIGHT, wipe=False)
+        draw(p1000, buffer, drawn(trip, BUFFER_OVERDRAW), BUFFER_DRAW_HEIGHT, wipe=False)
         for tube, uL in trip:
-            give(p1000, tube, uL, WATER_DISPENSE_HEIGHT, blow_out=not shared)
+            give(p1000, tube, uL, BUFFER_DISPENSE_HEIGHT, blow_out=not shared)
         if shared:
-            p1000.blow_out(water.top(-EXIT_DEPTH))
+            p1000.blow_out(buffer.top(-EXIT_DEPTH))
     p1000.drop_tip()
 
     # Then one dye at a time, with one tip per dye. DISPENSE_HEIGHT keeps the
@@ -268,7 +268,7 @@ def read(path):
 
 
 def read_recipes(sources, tubes, p300, p1000):
-    """{tube: {"water": uL, mix: uL, ...}}, leaving out zeros."""
+    """{tube: {"buffer": uL, mix: uL, ...}}, leaving out zeros."""
     recipes = {}
     for row in read(RECIPES_CSV):
         tube, final = row.pop("tube"), float(row.pop("final"))
@@ -280,14 +280,14 @@ def read_recipes(sources, tubes, p300, p1000):
         if not 0 < final <= tubes[tube].max_volume:
             raise ValueError(f"{tube}: {final:g} uL does not fit the tube.")
         mixes = {mix: float(uL or 0) for mix, uL in row.items() if float(uL or 0) > 0}
-        water = final - sum(mixes.values())
-        recipes[tube] = {"water": water, **mixes} if water > 0 else mixes
+        buffer = final - sum(mixes.values())
+        recipes[tube] = {"buffer": buffer, **mixes} if buffer > 0 else mixes
 
-        if water < 0:
-            raise ValueError(f"{tube}: the doses add up to {-water:g} uL more "
+        if buffer < 0:
+            raise ValueError(f"{tube}: the doses add up to {-buffer:g} uL more "
                              f"than its {final:g} uL.")
-        if 0 < water < p1000.min_volume:
-            raise ValueError(f"{tube}: {water:g} uL of water is under the "
+        if 0 < buffer < p1000.min_volume:
+            raise ValueError(f"{tube}: {buffer:g} uL of buffer is under the "
                              f"P1000's {p1000.min_volume} uL.")
         for mix, uL in mixes.items():
             if not p300.min_volume <= uL <= p300.max_volume:
@@ -296,14 +296,14 @@ def read_recipes(sources, tubes, p300, p1000):
     return recipes
 
 
-def check_sources_are_enough(sources, recipes, water, water_fill):
+def check_sources_are_enough(sources, recipes, buffer, buffer_fill):
     """Every source must still cover the tip at its last draw."""
     stir = STOCK_MIX[1] if STOCK_MIX[0] else 0
     jobs = [(mix, well, fill, sum(r.get(mix, 0) for r in recipes.values()) + DYE_BUFFER,
              DRAW_HEIGHT, stir)
             for mix, (well, fill) in sources.items()]
-    jobs.append(("water", water, water_fill,
-                 sum(r.get("water", 0) for r in recipes.values()), WATER_DRAW_HEIGHT, 0))
+    jobs.append(("buffer", buffer, buffer_fill,
+                 sum(r.get("buffer", 0) for r in recipes.values()), BUFFER_DRAW_HEIGHT, 0))
     for name, well, fill, needed, height, stir in jobs:
         area = well.length * well.width if well.diameter is None else 3.142 * (well.diameter / 2) ** 2
         least = needed + stir + (height + 0.5) * area
