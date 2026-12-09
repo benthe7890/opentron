@@ -26,7 +26,7 @@ diluent volume = final volume − sum of stock transfer volumes
 The operator loads the stock sources, the robot dispenses diluent first and then each stock
 in turn. The operator caps and mixes the completed tubes by hand.
 
-**The priority:** getting the right components into the right destination matters more than
+**Script prioritises:** getting the right components into the right destination matters more than
 the last few percent of volume accuracy.
 
 The worked example throughout this document, and the source of every real number in it, is the run it was built for: 24 combinatorial Agrobacterium co-infiltration mixes, 3 or 4 strains each from a panel of 19, each tube topped to 1500 µL with agroinfiltration buffer. **Other recipes must remain within the configured labware and pipette limits.**
@@ -35,7 +35,7 @@ The worked example throughout this document, and the source of every real number
 
 - Reads the whole run from two CSVs, so changing the experiment means editing a table, not
   the code.
-- Derives the diluent as the remainder.
+- Derives the diluent as the remainder, no need to calculate yourself.
 - Validates the tables and the loaded volumes **before the actual run**.
 
 **Status:** simulated and validated on hardware with fluorescent dyes. Not yet run with live Agrobacterium.
@@ -44,7 +44,7 @@ The worked example throughout this document, and the source of every real number
 
 ## 2. What you change
 
-Five settings, all in the first block of the script. Nothing below that block needs editing
+Five settings, all in the first block of the script, otherwise script won't run. Nothing below that block needs editing
 to change the experiment.
 
 | Setting | Meaning | Example | When to change |
@@ -67,45 +67,25 @@ Templates and a guide are in
 ## 3. Labware setup
 
 - **P300 Single-Channel GEN2 on the right**
-- **P1000 Single-Channel GEN2 on the left**. 
-- API level 2.26
-- OT-2 app software
-- labware definition JSON files
+- **P1000 Single-Channel GEN2 on the left**
+- 1.5 or 2 ml destination tubes can be used interchangeably 
 
-| Slot | Labware | Load name |
-| --- | --- | --- | --- |
+| Slot | Labware | JSON Name |
+| --- | --- | --- |
 | 1 | Opentrons 300 µL tip rack | `opentrons_96_tiprack_300ul` |
 | 2 | 24-position rack, Eppendorf 2 mL Safe-Lock | `opentrons_24_tuberack_eppendorf_2ml_safelock_snapcap` | 
 | 3 | Ritter 24-well source plate | `ritter430010066_24_wellplate_10000ul` | 
 | 4 | Opentrons 1000 µL tip rack | `opentrons_96_tiprack_1000ul` |
 | 5 | Falcon rack, 4 × 50 mL + 6 × 15 mL | `opentrons_10_tuberack_falcon_4x50ml_6x15ml_conical` |
 
-Deck as you face the robot. Leave every unlisted position clear.
+**Diluent placed in slot 5** to avoid the left-mounted P1000 reaching limit in slot 3
 
-```
-   back     ┌──────────────┬──────────────┬──────────────┐
-            │      10      │      11      │    TRASH     │
-            │              │              │      12      │
-            ├──────────────┼──────────────┼──────────────┤
-            │       7      │       8      │       9      │
-            │              │              │              │
-            ├──────────────┼──────────────┼──────────────┤
-            │   TIPS 1000  │   SOURCES    │   DILUENT    │
-            │       4      │       3      │       5      │
-            ├──────────────┼──────────────┼──────────────┤
-            │   TIPS 300   │ DESTINATIONS │              │
-            │       1      │       2      │       6      │
-   front    └──────────────┴──────────────┴──────────────┘
-```
+<img width="2220" height="2407" alt="image" src="https://github.com/user-attachments/assets/5da2d0cf-94f6-453e-96d6-e96742f9a287" />
+Figure 1. Example labware setup. Deck as you face the robot.
 
-**[added] The sources are in slot 3 because only the P300 goes there.** On the left mount a
-P1000 cannot reach all of slot 3 — a touch-tip on its far column needs the gantry past the
-+X hard limit and crashes. The diluent therefore lives in slot 5 and the P1000 never visits
-slot 3.
 
-Keep the full labware names in the script aligned with the physical items.
 
-### Source fills
+###Source fills
 
 **[corrected] The 2000 µL source fills need a decision before a run with cultures.** The
 client states the stocks arrive at **1 mL**. The sufficiency check demands
